@@ -1,0 +1,2354 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>柱鋼筋逐層配筋、續接搭接與錨定綜合計算管理系統 v8.1 (XLSX跳柱高亮專業版)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome 圖標 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter & Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght=300;400;500;600;700;800;900&family=Noto+Sans+TC:wght=300;400;500;700;900&display=swap" rel="stylesheet">
+    <!-- 更換為支援單元格樣式控制(s)的專業版 xlsx-js-style 庫 -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            200: '#bae0fd',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        },
+                        steel: {
+                            50: '#f8fafc',
+                            100: '#f1f5f9',
+                            150: '#e2e8f0',
+                            200: '#cbd5e1',
+                            300: '#94a3b8',
+                            600: '#475569',
+                            700: '#334155',
+                            800: '#1e293b',
+                            900: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* 跳層直通的斜紋視覺效果 */
+        .skipped-row-bg {
+            background-image: repeating-linear-gradient(45deg, #f8fafc 0px, #f8fafc 10px, #f1f5f9 10px, #f1f5f9 20px);
+        }
+    </style>
+</head>
+<body class="bg-steel-50 font-sans text-steel-800 min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-gradient-to-r from-steel-900 to-brand-900 text-white shadow-md sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-500 text-slate-900 p-2.5 rounded-lg shadow-inner flex items-center justify-center">
+                    <i class="fa-solid fa-file-excel text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-wider flex items-center gap-1.5">
+                        柱鋼筋逐層配筋、續接搭接與錨定綜合計算系統
+                    </h1>
+                    <p class="text-xs text-brand-200">結構逐層配筋分析 · 斷筋、倒插筋與主筋物理裁切長度計畫系統</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+                <span class="bg-steel-800 text-brand-200 px-3 py-1.5 rounded-full border border-steel-700">
+                    <i class="fa-solid fa-scissors text-amber-400 mr-1.5 animate-pulse"></i>自動對位 XLSX 專業版 v8.1
+                </span>
+                <span id="save-status" class="text-emerald-400 font-medium transition-all duration-300 opacity-0">
+                    <i class="fa-solid fa-check-double mr-1"></i>資料已自動暫存
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 sm:px-6 lg:px-8 flex flex-col gap-6">
+        
+        <!-- 操作指引與規範說明 -->
+        <div class="bg-white border-l-4 border-brand-600 rounded-r-xl p-4 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div class="flex gap-3">
+                <i class="fa-solid fa-circle-info text-brand-600 text-xl mt-0.5"></i>
+                <div>
+                    <h3 class="font-bold text-steel-900 text-sm sm:text-base">逐層鋼筋計算規則（接頭自動對位技術）：</h3>
+                    <div class="text-xs sm:text-sm text-steel-600 leading-relaxed mt-0.5 space-y-1">
+                        <p>1. <span class="font-semibold text-brand-700">接頭控制</span>：連接已簡化為樓層專屬。設定為 <span class="font-semibold text-brand-800">「逐層接合」</span> 代表鋼筋 100% 於該層切斷連接；設定為 <span class="font-semibold text-amber-600">「跳層直通」</span> 代表主筋跨越，此時續接與搭接數自動取柱主筋支數之 <span class="font-bold text-purple-700">1/2 (50%)</span> 進行錯開接合，另外 50% 鋼筋直通跨越，實現長短配實務。</p>
+                        <p>2. <span class="font-semibold text-teal-700">物理主筋追蹤</span>：系統會自動模擬並將各條鋼筋歸類至 8 大裁切長度區間，並於底部提供<span class="font-bold text-purple-700">級距不分號數總支數</span>大加總。</p>
+                        <p>3. <span class="font-semibold text-amber-600">縮柱斷筋</span>：若下層主筋支數多於上層，多出的斷筋自動在大梁內錨定，並統計為<span class="font-bold">端部錨定頭</span>數量與對應長度。</p>
+                        <p>4. <span class="font-semibold text-indigo-600">倒插鋼筋</span>：若上層主筋支數多於下層，多出的主筋採向下倒插錨定，長度採 <span class="font-bold">1.3 倍搭接長度 ($1.3 L_d$)</span> 延伸。</p>
+                        <p>5. <span class="font-semibold text-slate-700">無損耗規範</span>：本系統全域設定為 <span class="font-bold">無損耗（0%）</span>，匯出 Excel 報表將自動按柱號進行交錯黃色高亮排版。</p>
+                    </div>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2 shrink-0 self-end md:self-center">
+                <button onclick="loadSampleData()" class="px-3 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 rounded-lg text-xs font-semibold border border-brand-200 transition-colors flex items-center gap-1.5">
+                    <i class="fa-solid fa-database"></i>載入專業逐層範例
+                </button>
+                <button onclick="toggleInfoModal(true)" class="px-3 py-1.5 bg-steel-100 hover:bg-steel-200 text-steel-700 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-question"></i>施工詳解規範
+                </button>
+            </div>
+        </div>
+
+        <!-- 【區塊 A：專案與全域工法配置】 -->
+        <section class="bg-white rounded-xl shadow-sm border border-steel-200 overflow-hidden">
+            <div class="bg-steel-100 px-5 py-3 border-b border-steel-200 flex items-center gap-2">
+                <i class="fa-solid fa-folder-open text-brand-600"></i>
+                <h2 class="font-bold text-steel-900 text-sm sm:text-base">【區塊 A】專案與全域工法配置</h2>
+            </div>
+            <div class="p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
+                
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-semibold text-steel-600 mb-1.5">
+                        <i class="fa-solid fa-building mr-1"></i>專案 / 工程名稱
+                    </label>
+                    <input type="text" id="project-name" placeholder="請輸入專案名稱" value="信義住宅大樓新建工程"
+                        class="w-full text-sm px-3.5 py-2 rounded-lg border border-steel-300 focus:outline-none focus:ring-2 focus:ring-brand-600 transition-all">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-steel-600 mb-1.5">
+                        <i class="fa-solid fa-ruler-horizontal mr-1"></i>鋼筋基本搭接長度 $L_d$
+                    </label>
+                    <select id="lap-multiplier" class="w-full text-sm px-3.5 py-2 rounded-lg border border-steel-300 focus:outline-none focus:ring-2 focus:ring-brand-600 transition-all bg-white">
+                        <option value="40">40 db</option>
+                        <option value="50" selected>50 db (標準拉力搭接)</option>
+                        <option value="60">60 db (Class B 搭接)</option>
+                        <option value="70">70 db (高強度抗震)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-steel-600 mb-1.5">
+                        <i class="fa-solid fa-shield-halved mr-1"></i>倒插筋端部錨定
+                    </label>
+                    <select id="dowel-anchor-config" class="w-full text-sm px-3.5 py-2 rounded-lg border border-steel-300 focus:outline-none focus:ring-2 focus:ring-brand-600 transition-all bg-white">
+                        <option value="none">無 (採 90度彎鉤 / 直通延伸)</option>
+                        <option value="anchor-head" selected>使用端部錨定頭 (T錨)</option>
+                    </select>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- 【區塊 B：柱型逐層配筋立面矩陣編輯表】 -->
+        <section class="bg-white rounded-xl shadow-sm border border-steel-200 overflow-hidden">
+            <div class="bg-steel-100 px-5 py-3 border-b border-steel-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-table-cells text-brand-600"></i>
+                    <div>
+                        <h2 class="font-bold text-steel-900 text-sm sm:text-base">【區塊 B】柱型逐層層高、配筋與接頭工法編輯表 (立面圖結構)</h2>
+                        <p class="text-[11px] text-steel-500">提示：自上而下按立面配置，由屋突層排至地下室。您可以獨立微調每層樓高，設定將即時連動鋼筋裁切長度計畫。</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+                    <button type="button" onclick="toggleFloorModal(true)" class="text-xs font-semibold px-3 py-2 bg-steel-200 hover:bg-steel-300 text-steel-700 rounded-lg transition-all flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-list-check"></i>設定樓層清單
+                    </button>
+                    <button type="button" onclick="addNewColumnTypePrompt()" class="text-xs font-semibold px-3 py-2 bg-brand-50 hover:bg-brand-100 text-brand-700 rounded-lg transition-all flex items-center justify-center gap-1 border border-brand-200">
+                        <i class="fa-solid fa-plus"></i>新增柱代號
+                    </button>
+                </div>
+            </div>
+
+            <!-- 逐層配筋矩陣表格 -->
+            <div class="p-5 overflow-x-auto custom-scrollbar">
+                <table class="w-full text-left border-collapse min-w-[1000px]">
+                    <thead>
+                        <tr class="border-b-2 border-steel-200 text-xs text-steel-600 uppercase font-semibold">
+                            <th class="py-3 px-3 w-[18%] text-center bg-steel-50">樓層 / 層高 / 接頭</th>
+                            <!-- 動態生成柱型欄位 -->
+                            <th id="column-headers-placeholder" class="hidden"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="matrix-table-body" class="divide-y divide-steel-100 text-sm">
+                        <!-- 動態渲染逐層配筋矩陣 -->
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="bg-steel-50/50 px-5 py-3.5 border-t border-steel-100 flex flex-wrap gap-3 items-center justify-between">
+                <div class="flex items-center gap-1.5 text-xs text-amber-700">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <span>設定為「跳層」時，直通主筋接頭數自動取「1/2」，其餘 1/2 主筋長度直通至上層（長度累加），實現奇偶隔層長短配。</span>
+                </div>
+                <div id="column-manager-pills" class="flex flex-wrap gap-1.5">
+                    <!-- 動態渲染柱型管理膠囊 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 【區塊 C：計算與輸出控制按鈕】 -->
+        <div class="flex flex-col xl:flex-row gap-4 justify-between items-center bg-white p-5 rounded-xl shadow-sm border border-steel-200">
+            <span class="text-xs text-steel-500 flex items-center gap-1.5">
+                <i class="fa-solid fa-circle-nodes text-brand-600"></i>
+                <span>自動對位分析相鄰樓層，雙軌計算搭接、機械錨定、主筋物理路徑與 8 大長度級距統計</span>
+            </span>
+            <div class="flex flex-wrap gap-2.5 w-full xl:w-auto justify-end">
+                <!-- 隱藏的檔案上傳輸入框 -->
+                <input type="file" id="xlsx-import-file" class="hidden" accept=".xlsx" onchange="handleXLSXImport(event)">
+                
+                <button type="button" onclick="document.getElementById('xlsx-import-file').click()" class="px-4 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold rounded-lg transition-all text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-file-import"></i>匯入專案 XLSX
+                </button>
+                <button type="button" onclick="exportProjectConfigXLSX()" class="px-4 py-2.5 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 font-bold rounded-lg transition-all text-xs sm:text-sm flex items-center justify-center gap-1.5" title="匯出當前全部輸入的配筋配置供日後載入">
+                    <i class="fa-solid fa-floppy-disk"></i>匯出專案 XLSX (備份)
+                </button>
+                <button type="button" onclick="exportResultsXLSX()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition-all text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-file-excel"></i>匯出成果報表 XLSX
+                </button>
+                <button type="button" onclick="clearAllData()" class="px-4 py-2.5 bg-steel-100 hover:bg-steel-200 text-steel-700 font-bold rounded-lg transition-all text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-trash-can"></i>一鍵清除
+                </button>
+                <button type="button" onclick="performCalculation()" class="px-6 py-2.5 bg-brand-700 hover:bg-brand-800 text-white font-bold rounded-lg transition-all text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md hover:-translate-y-0.5">
+                    <i class="fa-solid fa-square-poll-vertical text-base sm:text-lg"></i>開始結構逐層計算
+                </button>
+            </div>
+        </div>
+
+        <!-- 下半部：計算結果顯示區 -->
+        <div id="results-section" class="hidden space-y-6">
+            
+            <div class="border-t-2 border-dashed border-steel-300 pt-2"></div>
+
+            <div class="flex items-center justify-between">
+                <h2 class="text-xl font-black text-steel-900 flex items-center gap-2.5">
+                    <span class="w-2.5 h-6 bg-brand-700 rounded-full inline-block"></span>
+                    結構計算成果報表
+                </h2>
+                <span id="calc-timestamp" class="text-xs text-steel-500"></span>
+            </div>
+
+            <!-- 明細成果表 -->
+            <div class="bg-white rounded-xl shadow-sm border border-steel-200 overflow-hidden flex flex-col">
+                <div class="bg-gradient-to-r from-steel-700 to-steel-800 text-white px-5 py-3.5 flex justify-between items-center">
+                    <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+                        <i class="fa-solid fa-list-check text-brand-300"></i>
+                        逐層配筋辨識接合與端錨明細表 (0% 損耗)
+                    </h3>
+                    <span class="text-xs bg-steel-600 text-steel-100 px-2 py-0.5 rounded">對位算式明細</span>
+                </div>
+                <div class="p-4 overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left border-collapse text-xs sm:text-sm min-w-[1000px]">
+                        <thead>
+                            <tr class="border-b border-steel-200 text-steel-600 font-semibold bg-steel-50/50">
+                                <th class="py-2.5 px-3">柱型代號</th>
+                                <th class="py-2.5 px-3">計算樓層區間</th>
+                                <th class="py-2.5 px-3">下層配筋 ➜ 上層配筋</th>
+                                <th class="py-2.5 px-3">接頭工法設定</th>
+                                <th class="py-2.5 px-3">辨識狀態</th>
+                                <th class="py-2.5 px-3">連接號數</th>
+                                <th class="py-2.5 px-3">詳細算式</th>
+                                <th class="py-2.5 px-3 text-right">續接器小計</th>
+                                <th class="py-2.5 px-3 text-right">端部錨定頭小計</th>
+                                <th class="py-2.5 px-3 text-right">搭接與倒插鐵量 (kg)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detail-table-body" class="divide-y divide-steel-100 text-steel-700">
+                            <!-- 計算明細插入點 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 三大彙總統計表 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <!-- 1. 續接器統計表 -->
+                <div class="bg-white rounded-xl shadow-sm border border-steel-200 overflow-hidden flex flex-col">
+                    <div class="bg-gradient-to-r from-brand-700 to-brand-800 text-white px-4 py-3 flex justify-between items-center">
+                        <h3 class="font-bold text-sm flex items-center gap-1.5">
+                            <i class="fa-solid fa-circle-nodes text-amber-300"></i>
+                            1. 續接器總料彙總 (按號數排序)
+                        </h3>
+                        <span class="text-[10px] bg-brand-600 text-brand-100 px-2 py-0.5 rounded">實需 (0%損耗)</span>
+                    </div>
+                    <div class="p-4 flex-grow flex flex-col justify-between">
+                        <div class="overflow-x-auto custom-scrollbar">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="border-b border-steel-200 text-steel-500 font-semibold bg-brand-50/10">
+                                        <th class="py-2 px-2">續接號數</th>
+                                        <th class="py-2 px-2 text-right">實算備料量 (個)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="summary-coupler-body" class="divide-y divide-steel-100 text-steel-700">
+                                    <!-- 續接器彙總 -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-steel-100 flex justify-between items-center text-xs">
+                            <span class="text-steel-500 font-semibold">續接器總計需求：</span>
+                            <span id="grand-coupler-total" class="font-black text-brand-800 text-base">0 個</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 鋼筋錨定頭統計表 -->
+                <div class="bg-white rounded-xl shadow-sm border border-steel-200 overflow-hidden flex flex-col">
+                    <div class="bg-gradient-to-r from-teal-700 to-teal-800 text-white px-4 py-3 flex justify-between items-center">
+                        <h3 class="font-bold text-sm flex items-center gap-1.5">
+                            <i class="fa-solid fa-shield-halved text-emerald-300"></i>
+                            2. 鋼筋錨定頭總料彙總 (按號數排序)
+                        </h3>
+                        <span class="text-[10px] bg-teal-600 text-teal-100 px-2 py-0.5 rounded">實需 (0%損耗)</span>
+                    </div>
+                    <div class="p-4 flex-grow flex flex-col justify-between">
+                        <div class="overflow-x-auto custom-scrollbar">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="border-b border-steel-200 text-steel-500 font-semibold bg-teal-50/10">
+                                        <th class="py-2 px-2">鋼筋號數</th>
+                                        <th class="py-2 px-2 text-right">錨定頭備料量 (個)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="summary-anchor-body" class="divide-y divide-steel-100 text-steel-700">
+                                    <!-- 錨定頭彙總 -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-steel-100 flex justify-between items-center text-xs">
+                            <span class="text-steel-500 font-semibold">錨定頭總計需求：</span>
+                            <span id="grand-anchor-total" class="font-black text-teal-800 text-base">0 個</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. 鋼筋搭接與倒插鋼筋長度/鐵量統計表 -->
+                <div class="bg-white rounded-xl shadow-sm border border-steel-200 overflow-hidden flex flex-col">
+                    <div class="bg-gradient-to-r from-slate-700 to-slate-800 text-white px-4 py-3 flex justify-between items-center">
+                        <h3 class="font-bold text-sm flex items-center gap-1.5">
+                            <i class="fa-solid fa-arrows-left-right-to-line text-blue-300"></i>
+                            3. 鋼筋搭接與倒插鐵量彙總 (按號數排序)
+                        </h3>
+                        <span class="text-[10px] bg-slate-600 text-slate-100 px-2 py-0.5 rounded">實需 (0%損耗)</span>
+                    </div>
+                    <div class="p-4 flex-grow flex flex-col justify-between">
+                        <div class="overflow-x-auto custom-scrollbar">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="border-b border-steel-200 text-steel-500 font-semibold bg-slate-50">
+                                        <th class="py-2 px-2">號數</th>
+                                        <th class="py-2 px-2 text-center">搭接處數</th>
+                                        <th class="py-2 px-2 text-center">倒插支數</th>
+                                        <th class="py-2 px-2 text-right">延伸總長 (m)</th>
+                                        <th class="py-2 px-2 text-right">鋼筋總重 (kg)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="summary-lap-body" class="divide-y divide-steel-100 text-steel-700">
+                                    <!-- 鋼筋搭接與倒插筋彙總 -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-steel-100 flex flex-col gap-1 text-xs">
+                            <div class="flex justify-between items-center">
+                                <span class="text-steel-500 font-semibold">搭接總處數：</span>
+                                <span id="grand-lap-count" class="font-bold text-steel-800">0 處</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-steel-500 font-semibold">倒插總支數：</span>
+                                <span id="grand-dowel-count" class="font-bold text-steel-800">0 支</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-steel-500 font-semibold">延伸與倒插總鐵量：</span>
+                                <span id="grand-lap-weight" class="font-black text-slate-800 text-base">0.00 kg</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 4. 鋼筋裁切長度分級統計表 -->
+            <div class="bg-white rounded-xl shadow-sm border border-steel-200 overflow-hidden flex flex-col">
+                <div class="bg-gradient-to-r from-purple-800 to-indigo-900 text-white px-5 py-3.5 flex justify-between items-center">
+                    <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+                        <i class="fa-solid fa-scissors text-amber-300"></i>
+                        4. 續接長度支數統計 (0% 損耗)
+                    </h3>
+                    <span class="text-xs bg-indigo-700 text-indigo-100 px-2.5 py-0.5 rounded">現場撿料定尺叫料參考</span>
+                </div>
+                <div class="p-5 overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-center border-collapse text-xs sm:text-sm min-w-[1000px]">
+                        <thead>
+                            <tr class="border-b border-steel-200 text-steel-600 font-bold bg-purple-50/20">
+                                <th class="py-3 px-2 text-left w-[12%]">鋼筋號數</th>
+                                <th class="py-3 px-2">&lt; 5.0m</th>
+                                <th class="py-3 px-2">5.0m ~ 6.0m</th>
+                                <th class="py-3 px-2">6.0m ~ 7.0m</th>
+                                <th class="py-3 px-2">7.0m ~ 8.0m</th>
+                                <th class="py-3 px-2">8.0m ~ 9.0m</th>
+                                <th class="py-3 px-2">9.0m ~ 10.0m</th>
+                                <th class="py-3 px-2">10.0m ~ 11.0m</th>
+                                <th class="py-3 px-2">11.0m 以上</th>
+                                <th class="py-3 px-2 bg-steel-100 text-steel-800 font-black w-[10%]">總計支數</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summary-cutting-body" class="divide-y divide-steel-100 text-steel-700 font-medium">
+                            <!-- 裁切分級統計與總計列自動插入點 -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="bg-purple-50/40 px-5 py-3 border-t border-purple-100 text-xs text-purple-950 flex items-center gap-1.5 font-medium">
+                    <i class="fa-solid fa-circle-question text-purple-600"></i>
+                    <span>長度統計公式：(連續樓高 + 連接端與錨定端伸展長)。當樓層設為「跳層」時，同柱型鋼筋將因 1/2 物理錯開而呈現「長短交替」裁切分布。底部「級距總計」協助統計特定定尺範圍之不分號數總用量。</span>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="bg-steel-800 text-steel-400 text-xs py-6 mt-12 border-t border-steel-700">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-hard-hat text-amber-500 text-sm"></i>
+                <p>© 2026 柱鋼筋逐層配筋與接合錨定綜合管理系統. 專業工程自動化工具.</p>
+            </div>
+            <div class="flex gap-4">
+                <a href="javascript:void(0)" onclick="toggleInfoModal(true)" class="hover:text-white transition-colors">施工規範說明</a>
+                <span>|</span>
+                <span class="text-steel-500">系統版本: v8.1 (XLSX專業版)</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 優雅的 Toast 提示訊息系統 -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 詳解規範 Modal -->
+    <div id="info-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-xl shadow-xl border border-steel-200 max-w-lg w-full overflow-hidden flex flex-col animate-in fade-in zoom-in duration-200">
+            <div class="bg-steel-900 text-white px-5 py-4 flex justify-between items-center">
+                <h4 class="font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-book-bookmark text-amber-400"></i>
+                    結構施工與端部錨定規範說明
+                </h4>
+                <button onclick="toggleInfoModal(false)" class="text-steel-400 hover:text-white text-lg focus:outline-none">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-6 text-sm text-steel-700 space-y-4 max-h-[70vh] overflow-y-auto custom-scrollbar">
+                <div>
+                    <h5 class="font-bold text-steel-900 text-base mb-1">1. 逐層接合 vs 跳層直通</h5>
+                    <p class="text-xs text-steel-600 leading-relaxed mb-1.5">
+                        設定為<strong>「逐層接合」</strong>代表主筋在該樓層全數切斷連接；設定為<strong>「跳層直通」</strong>代表主筋採隔層交錯配置，僅有 <strong>1/2 (50%)</strong> 的鋼筋在此層進行斷接（續接/搭接），其餘 50% 主筋不產生接頭並直通跨層，實現奇偶長短配施工實務。
+                    </p>
+                </div>
+                <div>
+                    <h5 class="font-bold text-steel-900 text-base mb-1">2. 鋼筋裁切長度與級距總計</h5>
+                    <p class="text-xs text-steel-600 leading-relaxed mb-1.5">
+                        本系統根據設定的「各層樓高 (Floor Height)」與「搭接/錨定伸展長度 $L_d$」，全程追蹤主筋的物理路徑。除個別規格分析，底部亦提供「級距大總計」，方便一指得知該大樓特定長度區段（如 9m 定尺或 12m 定尺）的不分號數總用量。
+                    </p>
+                </div>
+                <div>
+                    <h5 class="font-bold text-steel-900 text-base mb-1">3. 縮柱斷筋與端部錨定頭 (Mechanical Anchor Heads)</h5>
+                    <p class="text-xs text-steel-600 leading-relaxed">
+                        當下層鋼筋數大於上層時（例如下層 20 支，上層 16 支），多出的 4 支鋼筋為「斷筋」。斷筋不可直通，必須在梁柱接頭內進行端部錨定。若改用先進的<strong>「端部錨定頭」</strong>（T型錨定板）能解決大梁與柱接頭鋼筋擁擠、混凝土難以澆置的問題。
+                    </p>
+                </div>
+                <div>
+                    <h5 class="font-bold text-steel-900 text-base mb-1">4. 倒插鋼筋 (Dowel Bars / Starter Bars)</h5>
+                    <p class="text-xs text-steel-600 leading-relaxed">
+                        當上層鋼筋數大於下層時（例如下層 16 支，上層 20 支），多出的 4 支鋼筋無法與下層直通，必須採取<strong>「倒插筋」</strong>工法，從上層柱底端向下一層倒插，並向下延伸以達握裹力。
+                    </p>
+                    <p class="text-xs text-steel-600 leading-relaxed">
+                        依據土木施工規範，倒插筋需向下延伸至少 <strong class="text-brand-700">1.3 倍的鋼筋受拉伸展長度 ($1.3 L_d$)</strong>。若底部選配<strong>錨定頭</strong>，可縮減伸展長度並提升抗拔阻抗。
+                    </p>
+                </div>
+            </div>
+            <div class="bg-steel-50 px-5 py-3 border-t border-steel-200 flex justify-end">
+                <button onclick="toggleInfoModal(false)" class="px-4 py-1.5 bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold rounded-lg transition-colors">
+                    我瞭解了
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自訂樓層設定 Modal -->
+    <div id="floor-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-xl shadow-xl border border-steel-200 max-w-md w-full overflow-hidden flex flex-col animate-in fade-in zoom-in duration-200">
+            <div class="bg-steel-900 text-white px-5 py-4 flex justify-between items-center">
+                <h4 class="font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-gears text-amber-400"></i>
+                    自訂樓層清單管理
+                </h4>
+                <button onclick="toggleFloorModal(false)" class="text-steel-400 hover:text-white text-lg focus:outline-none">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 flex-grow space-y-4">
+                <!-- 新增樓層區 -->
+                <div class="flex gap-2">
+                    <input type="text" id="new-floor-input" placeholder="例如: 5F, B3, R1" 
+                        class="flex-grow text-sm px-3.5 py-2 rounded-lg border border-steel-300 focus:outline-none focus:ring-2 focus:ring-brand-600">
+                    <button onclick="addNewFloor()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1 shrink-0">
+                        <i class="fa-solid fa-plus"></i> 新增
+                    </button>
+                </div>
+
+                <!-- 樓層清單展示 -->
+                <div class="border border-steel-200 rounded-lg overflow-hidden">
+                    <div class="bg-steel-50 px-3 py-2 text-xs font-bold text-steel-500 border-b border-steel-200 flex justify-between">
+                        <span>樓層名稱 (自動由下至上排序)</span>
+                        <span>操作</span>
+                    </div>
+                    <div id="floor-list-container" class="max-h-[220px] overflow-y-auto custom-scrollbar divide-y divide-steel-100">
+                        <!-- 動態渲染自訂樓層清單 -->
+                    </div>
+                </div>
+            </div>
+            <div class="bg-steel-50 px-5 py-3 border-t border-steel-200 flex justify-between items-center">
+                <button onclick="resetFloorsToDefault()" class="text-xs text-rose-600 hover:text-rose-800 font-semibold flex items-center gap-1">
+                    <i class="fa-solid fa-rotate-left"></i> 重設為預設樓層
+                </button>
+                <button onclick="toggleFloorModal(false)" class="px-4 py-1.5 bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold rounded-lg transition-colors">
+                    完成設定
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自訂確認對話框 Modal (安全無阻塞，替代 confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-xl shadow-xl border border-steel-200 max-w-sm w-full overflow-hidden flex flex-col animate-in fade-in zoom-in duration-150">
+            <div class="bg-steel-950 text-white px-4 py-3 flex items-center gap-2">
+                <i class="fa-solid fa-triangle-exclamation text-amber-400"></i>
+                <h4 id="confirm-modal-title" class="font-bold text-sm">系統確認</h4>
+            </div>
+            <div class="p-5 text-sm text-steel-700" id="confirm-modal-message">
+                您確定要執行此操作嗎？
+            </div>
+            <div class="bg-steel-50 px-4 py-3 border-t border-steel-150 flex justify-end gap-2 text-xs font-bold">
+                <button id="confirm-modal-cancel" class="px-4 py-2 bg-steel-200 hover:bg-steel-300 text-steel-700 rounded-lg transition-colors">
+                    取消
+                </button>
+                <button id="confirm-modal-ok" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition-colors">
+                    確認
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 解決原生 prompt 被阻擋問題：新增柱代號 Modal -->
+    <div id="column-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-xl shadow-xl border border-steel-200 max-w-sm w-full overflow-hidden flex flex-col animate-in fade-in zoom-in duration-150">
+            <div class="bg-steel-950 text-white px-4 py-3 flex items-center gap-2">
+                <i class="fa-solid fa-square-plus text-amber-400"></i>
+                <h4 class="font-bold text-sm">新增柱代號設定</h4>
+            </div>
+            <div class="p-5">
+                <label class="block text-xs font-semibold text-steel-600 mb-2">請輸入新增的柱型代號 (例如: C3, C1-1)</label>
+                <input type="text" id="new-column-input" placeholder="例如: C3"
+                    class="w-full text-sm px-3.5 py-2 rounded-lg border border-steel-300 focus:outline-none focus:ring-2 focus:ring-brand-600">
+            </div>
+            <div class="bg-steel-50 px-4 py-3 border-t border-steel-150 flex justify-end gap-2 text-xs font-bold">
+                <button onclick="toggleColumnModal(false)" class="px-4 py-2 bg-steel-200 hover:bg-steel-300 text-steel-700 rounded-lg transition-colors">
+                    取消
+                </button>
+                <button onclick="confirmAddColumnType()" class="px-4 py-2 bg-brand-700 hover:bg-brand-800 text-white rounded-lg transition-colors">
+                    確認新增
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // CNS 560 規範鋼筋號數、公稱直徑 (db, 單位: cm) 及公制單位重 (kg/m)
+        const rebarData = {
+            "#6":  { db: 1.91, weight: 2.25, name: "#6 (D19)" },
+            "#7":  { db: 2.22, weight: 3.04, name: "#7 (D22)" },
+            "#8":  { db: 2.54, weight: 3.98, name: "#8 (D25)" },
+            "#10": { db: 3.18, weight: 6.23, name: "#10 (D32)" },
+            "#11": { db: 3.58, weight: 7.90, name: "#11 (D36)" }
+        };
+        const rebarSizes = Object.keys(rebarData);
+
+        function getRebarValue(size) {
+            if (!size) return 0;
+            const num = parseInt(size.replace("#", ""), 10);
+            return isNaN(num) ? 0 : num;
+        }
+
+        function compareRebarSizes(a, b) {
+            return getRebarValue(a) - getRebarValue(b);
+        }
+
+        function compareCouplerSizes(a, b) {
+            const parseParts = (str) => {
+                if (!str) return [0, 0];
+                return str.split('x').map(getRebarValue);
+            };
+            const partsA = parseParts(a);
+            const partsB = parseParts(b);
+            
+            // 優先比較主鋼筋號數大小，若相同則比較次鋼筋號數大小
+            if (partsA[0] !== partsB[0]) {
+                return partsA[0] - partsB[0];
+            }
+            return (partsA[1] || 0) - (partsB[1] || 0);
+        }
+
+        // 預設可自訂的樓層清單
+        const defaultFloors = ["B2", "B1", "1F", "2F", "3F", "RF", "R1", "R2"];
+        let floorList = [...defaultFloors];
+
+        // 各樓層的個別接頭設定 (key: floorName => "spliced"(逐層接合) 或 "skipped"(跳層直通))
+        let floorJointConfigs = {};
+
+        // 各樓層的高度設定 (key: floorName => 樓高(m))
+        let floorHeights = {};
+
+        // 預設的柱型代號清單
+        let columnTypes = ["C1", "C2"];
+
+        // 配筋矩陣儲存庫 (key: "floorName_colType" => { qty: 4, size: "#10", count: 16 })
+        let matrixData = {};
+
+        // 結構樓層自動排序：由地下室往頂樓排 (B3 -> B2 -> B1 -> 1F -> 2F -> R1 -> R2)
+        function sortFloorsBottomToTop(floors) {
+            function parseFloor(floorStr) {
+                const s = floorStr.trim().toUpperCase();
+                
+                // 1. 地下室：B 開頭後面接數字 (如 B3, B2, B1)
+                const bMatch = s.match(/^B([0-9]+)/);
+                if (bMatch) {
+                    return {
+                        category: 1, // 地下室最下端
+                        val: -parseInt(bMatch[1], 10), // B3為-3，B1為-1。升序排序：-3 -> -2 -> -1
+                        original: floorStr
+                    };
+                }
+                
+                // 2. 地上層：純數字或帶 F (如 1F, 2F)
+                const fMatch = s.match(/^([0-9]+)/);
+                if (fMatch) {
+                    return {
+                        category: 2, 
+                        val: parseInt(fMatch[1], 10), // 1F為1，3F為3。升序
+                        original: floorStr
+                    };
+                }
+                
+                // 3. 屋突或屋頂層：R 開頭
+                const rMatch = s.match(/^R([0-9]+)/);
+                if (rMatch) {
+                    return {
+                        category: 3, // 屋突最頂端
+                        val: parseInt(rMatch[1], 10), // R1為1，R2為2。升序
+                        original: floorStr
+                    };
+                }
+                if (s === 'RF' || s.startsWith('R') || s.includes('ROOF')) {
+                    return {
+                        category: 3,
+                        val: 0, // RF 緊鄰地上層之上
+                        original: floorStr
+                    };
+                }
+                
+                return {
+                    category: 4,
+                    val: 0,
+                    original: floorStr
+                };
+            }
+
+            return floors.map(parseFloor).sort((a, b) => {
+                if (a.category !== b.category) {
+                    return a.category - b.category; // 分類由小到大 (地下 -> 地上 -> 屋頂)
+                }
+                return a.val - b.val; // 相同分類升序（數值小的在前面）
+            }).map(item => item.original);
+        }
+
+        // 根據樓層屬性自動給定預設層高
+        function initDefaultFloorHeights() {
+            floorHeights = {};
+            floorList.forEach(floor => {
+                const s = floor.trim().toUpperCase();
+                if (s.startsWith("B")) {
+                    floorHeights[floor] = 3.5; 
+                } else if (s === "1F") {
+                    floorHeights[floor] = 4.2; 
+                } else if (s.startsWith("R")) {
+                    floorHeights[floor] = 3.0; 
+                } else {
+                    floorHeights[floor] = 3.2; 
+                }
+            });
+        }
+
+        // 自訂無阻塞確認對話框
+        let confirmCallback = null;
+        function showCustomConfirm(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            const titleEl = document.getElementById('confirm-modal-title');
+            const msgEl = document.getElementById('confirm-modal-message');
+            
+            if (!modal || !titleEl || !msgEl) return;
+            
+            titleEl.innerText = title;
+            msgEl.innerText = message;
+            confirmCallback = onConfirm;
+            
+            modal.classList.remove('hidden');
+        }
+
+        // 確認 Modal 事件綁定
+        document.getElementById('confirm-modal-cancel').addEventListener('click', () => {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        });
+        document.getElementById('confirm-modal-ok').addEventListener('click', () => {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            if (typeof confirmCallback === 'function') {
+                confirmCallback();
+            }
+            confirmCallback = null;
+        });
+
+        // 初始化應用程式
+        window.onload = function() {
+            const savedData = localStorage.getItem('rebar_matrix_app_v8_data');
+            if (savedData) {
+                try {
+                    const parsed = JSON.parse(savedData);
+                    document.getElementById('project-name').value = parsed.projectName || '信義住宅大樓新建工程';
+                    document.getElementById('lap-multiplier').value = parsed.lapMultiplier || '50';
+                    
+                    if (parsed.dowelAnchorConfig) {
+                        document.getElementById('dowel-anchor-config').value = parsed.dowelAnchorConfig;
+                    }
+
+                    if (parsed.floorList && Array.isArray(parsed.floorList)) {
+                        floorList = sortFloorsBottomToTop(parsed.floorList);
+                    } else {
+                        floorList = sortFloorsBottomToTop([...defaultFloors]);
+                    }
+
+                    if (parsed.floorJointConfigs) {
+                        floorJointConfigs = parsed.floorJointConfigs;
+                    } else {
+                        initDefaultFloorJointConfigs();
+                    }
+
+                    if (parsed.floorHeights) {
+                        floorHeights = parsed.floorHeights;
+                        floorList.forEach(f => {
+                            if (floorHeights[f] === undefined) {
+                                floorHeights[f] = f.startsWith("B") ? 3.5 : (f === "1F" ? 4.2 : 3.2);
+                            }
+                        });
+                    } else {
+                        initDefaultFloorHeights();
+                    }
+
+                    if (parsed.columnTypes && Array.isArray(parsed.columnTypes)) {
+                        columnTypes = parsed.columnTypes;
+                    }
+
+                    if (parsed.matrixData) {
+                        matrixData = parsed.matrixData;
+                    } else {
+                        generateDefaultMatrixData();
+                    }
+                    
+                    renderMatrixTable();
+                    renderColumnManagerPills();
+                    showToast("s", "已自動載入上次儲存之專案數據與配置");
+                } catch(e) {
+                    console.error("還原暫存失敗", e);
+                    resetToSystemDefaults();
+                }
+            } else {
+                resetToSystemDefaults();
+            }
+        };
+
+        function initDefaultFloorJointConfigs() {
+            floorJointConfigs = {};
+            floorList.forEach(floor => {
+                floorJointConfigs[floor] = "spliced"; // 預設全部為逐層接合
+            });
+        }
+
+        function generateDefaultMatrixData() {
+            matrixData = {};
+            floorList.forEach(floor => {
+                columnTypes.forEach(col => {
+                    const key = `${floor}_${col}`;
+                    let size = "#10";
+                    let count = 16;
+                    if (floor.startsWith("B")) {
+                        size = "#11";
+                        count = 20;
+                    } else if (floor.startsWith("R")) {
+                        size = "#8";
+                        count = 12;
+                    }
+                    matrixData[key] = {
+                        qty: 4,
+                        size: size,
+                        count: count
+                    };
+                });
+            });
+        }
+
+        function resetToSystemDefaults() {
+            floorList = sortFloorsBottomToTop([...defaultFloors]);
+            columnTypes = ["C1", "C2"];
+            initDefaultFloorJointConfigs();
+            initDefaultFloorHeights();
+            generateDefaultMatrixData();
+            renderMatrixTable();
+            renderColumnManagerPills();
+            saveSnapshot();
+        }
+
+        function toggleFloorJointMode(floor, mode) {
+            floorJointConfigs[floor] = mode;
+            renderMatrixTable();
+            showToast("i", `已變更 ${floor} 接頭設定為: ${mode === 'spliced' ? '逐層接合 (100%連接)' : '跳層直通 (1/2交錯連接)'}`);
+            saveSnapshot();
+        }
+
+        function updateFloorHeight(floor) {
+            const el = document.getElementById(`height-${floor}`);
+            if (!el) return;
+            let val = parseFloat(el.value);
+            if (isNaN(val) || val <= 0) {
+                showToast("e", `${floor} 層高輸入不合法，已重置`);
+                val = floor.startsWith("B") ? 3.5 : (floor === "1F" ? 4.2 : 3.2);
+                el.value = val;
+            }
+            floorHeights[floor] = val;
+            saveSnapshot();
+        }
+
+        // 渲染配筋矩陣表格 UI
+        function renderMatrixTable() {
+            const tbody = document.getElementById('matrix-table-body');
+            const headerPlaceholder = document.getElementById('column-headers-placeholder');
+            if (!tbody) return;
+
+            // 1. 動態生成 Table Header 欄位
+            const headerRow = headerPlaceholder.parentElement;
+            const oldHeaders = headerRow.querySelectorAll('.dynamic-header');
+            oldHeaders.forEach(el => el.remove());
+
+            columnTypes.forEach(col => {
+                const th = document.createElement('th');
+                th.className = "py-3 px-3 text-center bg-brand-50/40 text-brand-900 border-l border-steel-200 dynamic-header";
+                th.innerHTML = `
+                    <div class="flex flex-col items-center justify-center">
+                        <span class="font-extrabold text-sm">${col} 柱型</span>
+                        <span class="text-[10px] text-brand-600 font-semibold uppercase">逐層配筋號數</span>
+                    </div>
+                `;
+                headerRow.appendChild(th);
+            });
+
+            // 2. 逐層生成配筋行 (由下至上排序，B3位於最上方)
+            tbody.innerHTML = '';
+            floorList.forEach((floor, fIndex) => {
+                const tr = document.createElement('tr');
+                const isSkipped = floorJointConfigs[floor] === 'skipped';
+                
+                tr.className = isSkipped ? "skipped-row-bg transition-colors" : "hover:bg-slate-50 transition-colors";
+
+                let floorBadgeClass = "bg-steel-800 text-white";
+                if (floor.startsWith("R")) floorBadgeClass = "bg-amber-600 text-white";
+                if (floor.startsWith("B")) floorBadgeClass = "bg-slate-600 text-slate-100";
+
+                const btnSplicedClass = !isSkipped 
+                    ? "bg-brand-600 text-white border-brand-600" 
+                    : "bg-white text-steel-500 hover:text-steel-800 border-steel-300";
+                const btnSkippedClass = isSkipped 
+                    ? "bg-amber-600 text-white border-amber-600" 
+                    : "bg-white text-steel-500 hover:text-steel-800 border-steel-300";
+
+                let tdHtml = `
+                    <td class="py-4 px-3 text-center font-bold bg-steel-100/50 min-w-[180px]">
+                        <div class="flex flex-col items-center justify-center gap-1.5">
+                            <span class="px-2.5 py-1 rounded ${floorBadgeClass} text-xs tracking-wider inline-block shadow-sm">
+                                ${floor}
+                            </span>
+                            
+                            <div class="flex items-center gap-1 mt-1 bg-white px-2 py-0.5 rounded border border-steel-200 shadow-sm w-[110px]">
+                                <span class="text-[10px] text-steel-500 font-bold whitespace-nowrap">樓高:</span>
+                                <input type="number" step="0.05" id="height-${floor}" value="${floorHeights[floor] || 3.2}" onchange="updateFloorHeight('${floor}')"
+                                    class="w-full text-xs text-center font-black text-brand-800 focus:outline-none">
+                                <span class="text-[10px] text-steel-400 font-bold">m</span>
+                            </div>
+
+                            <div class="inline-flex rounded-md shadow-sm mt-1" role="group">
+                                <button type="button" onclick="toggleFloorJointMode('${floor}', 'spliced')" 
+                                    class="px-2.5 py-1 text-[10px] font-bold rounded-l-lg border transition-all ${btnSplicedClass}"
+                                    title="該樓層100%全額施作連接">
+                                    逐層
+                                </button>
+                                <button type="button" onclick="toggleFloorJointMode('${floor}', 'skipped')" 
+                                    class="px-2.5 py-1 text-[10px] font-bold rounded-r-lg border transition-all ${btnSkippedClass}"
+                                    title="該樓層僅1/2主筋施作連接，另外 1/2 直通跨越">
+                                    跳層
+                                </button>
+                            </div>
+
+                            ${isSkipped ? `
+                                <span class="text-[9px] text-amber-600 font-bold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                                    <i class="fa-solid fa-arrows-up-to-line"></i> 1/2 接頭直通
+                                </span>
+                            ` : ''}
+
+                            ${fIndex > 0 ? `
+                                <button type="button" onclick="copyConfigToBelow('${floor}', ${fIndex})" 
+                                    class="block mt-1 text-[10px] text-brand-700 hover:text-white hover:bg-brand-600 border border-brand-300 rounded px-1.5 py-0.5 transition-colors font-semibold"
+                                    title="快速將本層之所有柱型配筋，複製套用到物理下方樓層">
+                                    <i class="fa-solid fa-arrow-down"></i> 同下一層
+                                </button>
+                            ` : ''}
+                        </div>
+                    </td>
+                `;
+
+                columnTypes.forEach(col => {
+                    const key = `${floor}_${col}`;
+                    if (!matrixData[key]) {
+                        matrixData[key] = { qty: 4, size: "#10", count: 16 };
+                    }
+                    const item = matrixData[key];
+
+                    const sizeOptionsHtml = rebarSizes.map(size => 
+                        `<option value="${size}" ${size === item.size ? 'selected' : ''}>${size}</option>`
+                    ).join('');
+
+                    tdHtml += `
+                        <td class="py-4 px-3 border-l border-steel-100 align-middle">
+                            <div class="flex flex-col gap-2 max-w-[160px] mx-auto">
+                                <div class="flex items-center gap-1">
+                                    <span class="text-[10px] text-steel-500 font-semibold w-1/3 text-right">柱數:</span>
+                                    <input type="number" id="qty-${key}" value="${item.qty}" min="0" onchange="updateMatrixItem('${floor}', '${col}', 'qty')"
+                                        class="w-2/3 text-xs px-1.5 py-1 border border-steel-300 rounded focus:ring-1 focus:ring-brand-500 text-center font-bold">
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <span class="text-[10px] text-steel-500 font-semibold w-1/3 text-right">號數:</span>
+                                    <select id="size-${key}" onchange="updateMatrixItem('${floor}', '${col}', 'size')"
+                                        class="w-2/3 text-xs px-1 py-1 border border-steel-300 rounded bg-white text-center font-semibold">
+                                        ${sizeOptionsHtml}
+                                    </select>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <span class="text-[10px] text-steel-500 font-semibold w-1/3 text-right">支數:</span>
+                                    <input type="number" id="count-${key}" value="${item.count}" min="0" onchange="updateMatrixItem('${floor}', '${col}', 'count')"
+                                        class="w-2/3 text-xs px-1.5 py-1 border border-steel-300 rounded focus:ring-1 focus:ring-brand-500 text-center font-bold text-brand-800">
+                                </div>
+                            </div>
+                        </td>
+                    `;
+                });
+
+                tr.innerHTML = tdHtml;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateMatrixItem(floor, col, field) {
+            const key = `${floor}_${col}`;
+            const inputEl = document.getElementById(`${field}-${key}`);
+            if (!inputEl) return;
+
+            let val = inputEl.value;
+            if (field === 'qty' || field === 'count') {
+                val = parseInt(val);
+                if (isNaN(val) || val < 0) {
+                    showToast("e", "輸入數值不合法！");
+                    val = 0;
+                }
+            }
+            
+            if (!matrixData[key]) {
+                matrixData[key] = { qty: 4, size: "#10", count: 16 };
+            }
+            matrixData[key][field] = val;
+            saveSnapshot();
+        }
+
+        function copyConfigToBelow(currentFloor, currentIndex) {
+            if (currentIndex <= 0) return;
+            const nextFloor = floorList[currentIndex - 1]; // 物理下層（由下至上，前一個索引）
+
+            columnTypes.forEach(col => {
+                const currentKey = `${currentFloor}_${col}`;
+                const nextKey = `${nextFloor}_${col}`;
+
+                if (matrixData[currentKey]) {
+                    matrixData[nextKey] = {
+                        qty: matrixData[currentKey].qty,
+                        size: matrixData[currentKey].size,
+                        count: matrixData[currentKey].count
+                    };
+                }
+            });
+
+            floorJointConfigs[nextFloor] = floorJointConfigs[currentFloor];
+            floorHeights[nextFloor] = floorHeights[currentFloor];
+
+            renderMatrixTable();
+            showToast("s", `已將 ${currentFloor} 的規格與接頭設定複製套用至 ${nextFloor}`);
+            saveSnapshot();
+        }
+
+        // 新增自訂柱代號 Modal 對話框
+        function addNewColumnTypePrompt() {
+            toggleColumnModal(true);
+        }
+
+        function toggleColumnModal(show) {
+            const modal = document.getElementById('column-modal');
+            const input = document.getElementById('new-column-input');
+            if (modal) {
+                if (show) {
+                    modal.classList.remove('hidden');
+                    if (input) {
+                        input.value = "";
+                        input.focus();
+                    }
+                } else {
+                    modal.classList.add('hidden');
+                }
+            }
+        }
+
+        function confirmAddColumnType() {
+            const input = document.getElementById('new-column-input');
+            if (!input) return;
+            const cleanName = input.value.trim().toUpperCase();
+            if (!cleanName) {
+                showToast("e", "柱代號不可為空白！");
+                return;
+            }
+            if (columnTypes.includes(cleanName)) {
+                showToast("w", "此柱代號已存在！");
+                return;
+            }
+
+            columnTypes.push(cleanName);
+            floorList.forEach(floor => {
+                const key = `${floor}_${cleanName}`;
+                matrixData[key] = { qty: 4, size: "#10", count: 16 };
+            });
+
+            renderMatrixTable();
+            renderColumnManagerPills();
+            showToast("s", `已新增柱型 [${cleanName}]`);
+            saveSnapshot();
+            toggleColumnModal(false);
+        }
+
+        function removeColumnType(col) {
+            if (columnTypes.length <= 1) {
+                showToast("w", "最少需保留一個柱代號！");
+                return;
+            }
+            
+            showCustomConfirm("刪除柱型確認", `確認要刪除 [${col}] 柱型配筋資料嗎？所有樓層該配筋皆會一併清空。`, () => {
+                columnTypes = columnTypes.filter(c => c !== col);
+                floorList.forEach(floor => {
+                    delete matrixData[`${floor}_${col}`];
+                });
+                renderMatrixTable();
+                renderColumnManagerPills();
+                showToast("i", `已刪除柱型 [${col}]`);
+                saveSnapshot();
+            });
+        }
+
+        function renderColumnManagerPills() {
+            const container = document.getElementById('column-manager-pills');
+            if (!container) return;
+            container.innerHTML = columnTypes.map(col => `
+                <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-steel-200 text-steel-700 text-xs font-semibold">
+                    ${col}
+                    <button onclick="removeColumnType('${col}')" class="text-rose-600 hover:text-rose-800 focus:outline-none ml-0.5">
+                        <i class="fa-solid fa-xmark text-[10px]"></i>
+                    </button>
+                </span>
+            `).join('');
+        }
+
+        function toggleFloorModal(show) {
+            const modal = document.getElementById('floor-modal');
+            if (modal) {
+                if (show) {
+                    modal.classList.remove('hidden');
+                    renderFloorListInModal();
+                } else {
+                    modal.classList.add('hidden');
+                }
+            }
+        }
+
+        function renderFloorListInModal() {
+            const container = document.getElementById('floor-list-container');
+            if (!container) return;
+            if (floorList.length === 0) {
+                container.innerHTML = `<div class="p-4 text-center text-xs text-steel-400">目前無自訂樓層</div>`;
+                return;
+            }
+            container.innerHTML = floorList.map((floor, index) => `
+                <div class="px-4 py-2 flex justify-between items-center hover:bg-slate-50 transition-colors">
+                    <span class="text-sm font-semibold text-steel-700 flex items-center gap-2">
+                        <i class="fa-solid fa-angle-right text-brand-600 text-[10px]"></i> ${floor} (高:${floorHeights[floor] || 3.2}m)
+                    </span>
+                    <button onclick="deleteFloorItem(${index})" class="text-rose-600 hover:text-rose-800 hover:bg-rose-50 p-1.5 rounded transition-colors" title="刪除此樓層">
+                        <i class="fa-regular fa-trash-can text-sm"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function addNewFloor() {
+            const input = document.getElementById('new-floor-input');
+            if (!input) return;
+            const newFloor = input.value.trim().toUpperCase();
+            if (!newFloor) {
+                showToast("e", "請輸入合法的樓層名稱！");
+                return;
+            }
+            if (floorList.includes(newFloor)) {
+                showToast("w", "該樓層名稱已存在清單中！");
+                return;
+            }
+            floorList.push(newFloor);
+            floorList = sortFloorsBottomToTop(floorList);
+            
+            floorJointConfigs[newFloor] = "spliced";
+            floorHeights[newFloor] = newFloor.startsWith("B") ? 3.5 : (newFloor === "1F" ? 4.2 : 3.2);
+
+            columnTypes.forEach(col => {
+                const key = `${newFloor}_${col}`;
+                matrixData[key] = { qty: 4, size: "#10", count: 16 };
+            });
+
+            input.value = "";
+            renderMatrixTable();
+            renderFloorListInModal();
+            showToast("s", `已新增樓層「${newFloor}」並自動依由下至上重排`);
+            saveSnapshot();
+        }
+
+        function deleteFloorItem(index) {
+            if (floorList.length <= 1) {
+                showToast("w", "最少需保留一個樓層選項！");
+                return;
+            }
+            const deleted = floorList[index];
+            floorList.splice(index, 1);
+
+            delete floorJointConfigs[deleted];
+            delete floorHeights[deleted];
+            columnTypes.forEach(col => {
+                delete matrixData[`${deleted}_${col}`];
+            });
+
+            renderMatrixTable();
+            renderFloorListInModal();
+            showToast("i", `已刪除樓層「${deleted}」`);
+            saveSnapshot();
+        }
+
+        function resetFloorsToDefault() {
+            floorList = sortFloorsBottomToTop([...defaultFloors]);
+            initDefaultFloorJointConfigs();
+            initDefaultFloorHeights();
+            generateDefaultMatrixData();
+            renderMatrixTable();
+            renderFloorListInModal();
+            showToast("s", "已將樓層清單、層高、接頭與配筋規格重置為預設配置！");
+            saveSnapshot();
+        }
+
+        function saveSnapshot() {
+            const dataToSave = {
+                projectName: document.getElementById('project-name').value,
+                lapMultiplier: document.getElementById('lap-multiplier').value,
+                dowelAnchorConfig: document.getElementById('dowel-anchor-config').value,
+                floorList: floorList,
+                floorJointConfigs: floorJointConfigs,
+                floorHeights: floorHeights,
+                columnTypes: columnTypes,
+                matrixData: matrixData
+            };
+            localStorage.setItem('rebar_matrix_app_v8_data', JSON.stringify(dataToSave));
+            
+            const statusLabel = document.getElementById('save-status');
+            if (statusLabel) {
+                statusLabel.classList.remove('opacity-0');
+                statusLabel.classList.add('opacity-100');
+                setTimeout(() => {
+                    statusLabel.classList.remove('opacity-100');
+                    statusLabel.classList.add('opacity-0');
+                }, 1000);
+            }
+        }
+
+        function loadSampleData() {
+            document.getElementById('project-name').value = "信義大廈新建工程-層高與跳層綜合計畫";
+            document.getElementById('lap-multiplier').value = "50";
+            document.getElementById('dowel-anchor-config').value = "anchor-head";
+
+            floorList = sortFloorsBottomToTop(["B2", "B1", "1F", "2F", "3F", "RF", "R1", "R2"]);
+            columnTypes = ["C1", "C2", "C3", "C4", "C5"]; // 新增更多柱代號以完整展示跳柱黃色高亮效果
+
+            initDefaultFloorJointConfigs();
+            initDefaultFloorHeights();
+            
+            floorHeights["1F"] = 4.2; 
+            floorHeights["B2"] = 3.5; 
+            floorJointConfigs["2F"] = "skipped"; // 2F跳層直通 (1/2 續接)
+            floorJointConfigs["3F"] = "skipped"; 
+            floorJointConfigs["4F"] = "skipped"; 
+            floorJointConfigs["5F"] = "skipped"; 
+            floorJointConfigs["6F"] = "skipped"; 
+            floorJointConfigs["7F"] = "skipped"; 
+
+            matrixData = {};
+
+            const createColConfig = (qty, size, count) => ({ qty, size, count });
+
+            floorList.forEach(floor => {
+                let isBasement = floor.startsWith("B");
+                let isRoof = floor.startsWith("R") || floor === "RF";
+                
+                // C1
+                let c1Size = isBasement ? "#11" : (isRoof ? "#8" : "#10");
+                let c1Count = isBasement ? 20 : (isRoof ? 12 : 16);
+                matrixData[`${floor}_C1`] = createColConfig(4, c1Size, c1Count);
+
+                // C2
+                let c2Size = isBasement ? "#11" : (isRoof ? "#8" : "#10");
+                let c2Count = isBasement ? 20 : (isRoof ? 12 : 16);
+                matrixData[`${floor}_C2`] = createColConfig(4, c2Size, c2Count);
+
+                // C3
+                let c3Size = "#10";
+                let c3Count = (floor === "B2") ? 20 : ((floor === "B1") ? 18 : ((floor === "3F" || floor === "4F" || floor === "5F") ? 12 : 16));
+                matrixData[`${floor}_C3`] = createColConfig(4, c3Size, c3Count);
+
+                // C4
+                let c4Size = "#10";
+                let c4Count = 16;
+                matrixData[`${floor}_C4`] = createColConfig(4, c4Size, c4Count);
+
+                // C5
+                let c5Size = "#10";
+                let c5Count = 16;
+                matrixData[`${floor}_C5`] = createColConfig(4, c5Size, c5Count);
+            });
+
+            renderMatrixTable();
+            renderColumnManagerPills();
+            showToast("s", "已成功載入包含 C1~C5 且含【跳柱交錯高亮與多重跳層】之專業配筋範例！");
+            saveSnapshot();
+            performCalculation();
+        }
+
+        function clearAllData() {
+            showCustomConfirm("一鍵重設系統", "確認要清空所有數據、設定及本機快照嗎？此操作將無法復原。", () => {
+                document.getElementById('project-name').value = '';
+                document.getElementById('lap-multiplier').value = '50';
+                document.getElementById('dowel-anchor-config').value = 'anchor-head';
+                
+                resetToSystemDefaults();
+                
+                const resultsSection = document.getElementById('results-section');
+                if (resultsSection) {
+                    resultsSection.classList.add('hidden');
+                }
+                
+                localStorage.removeItem('rebar_matrix_app_v8_data');
+                showToast("w", "已清除所有數據與本機快照");
+            });
+        }
+
+        // 核心結構對位計算邏輯
+        function performCalculation() {
+            let hasError = false;
+            floorList.forEach(floor => {
+                columnTypes.forEach(col => {
+                    const key = `${floor}_${col}`;
+                    const item = matrixData[key];
+                    if (!item) return;
+
+                    if (item.qty < 0 || item.count < 0) {
+                        showToast("e", `[${floor}] [${col}] 配筋支數不可為負數！`);
+                        hasError = true;
+                    }
+                });
+                const h = parseFloat(floorHeights[floor]);
+                if (isNaN(h) || h <= 0) {
+                    showToast("e", `[${floor}] 層高設定有誤！`);
+                    hasError = true;
+                }
+            });
+
+            if (hasError) return;
+
+            const lapMult = parseFloat(document.getElementById('lap-multiplier').value);
+            const dowelAnchorConfig = document.getElementById('dowel-anchor-config').value;
+
+            const detailBody = document.getElementById('detail-table-body');
+            const couplerBody = document.getElementById('summary-coupler-body');
+            const anchorBody = document.getElementById('summary-anchor-body');
+            const lapBody = document.getElementById('summary-lap-body');
+            const cuttingBody = document.getElementById('summary-cutting-body');
+            
+            if (!detailBody || !couplerBody || !anchorBody || !lapBody || !cuttingBody) return;
+            
+            detailBody.innerHTML = '';
+            couplerBody.innerHTML = '';
+            anchorBody.innerHTML = '';
+            lapBody.innerHTML = '';
+            cuttingBody.innerHTML = '';
+
+            const summaryCouplers = {};
+            const summaryAnchors = {};
+            const summaryLaps = {}; 
+            const summaryCuttings = {};
+
+            function initLapSize(size) {
+                if (!summaryLaps[size]) {
+                    summaryLaps[size] = { count: 0, dowelCount: 0, length: 0, weight: 0 };
+                }
+            }
+
+            function initCuttingSize(size) {
+                if (!summaryCuttings[size]) {
+                    summaryCuttings[size] = {
+                        "under5": 0, "bin5to6": 0, "bin6to7": 0, "bin7to8": 0,
+                        "bin8to9": 0, "bin9to10": 0, "bin10to11": 0, "over11": 0,
+                        "total": 0
+                    };
+                }
+            }
+
+            // 逐層對位分析 (順向從底層 0 向上遞增統計)
+            columnTypes.forEach(col => {
+                for (let i = 0; i < floorList.length; i++) {
+                    const currentFloor = floorList[i]; // 當前下層
+                    const lowerKey = `${currentFloor}_${col}`;
+                    const lowerData = matrixData[lowerKey] || { qty: 0, size: "#10", count: 0 };
+                    const lowerR = rebarData[lowerData.size];
+                    const floorJointMode = floorJointConfigs[currentFloor] || "spliced";
+                    const isSkippedFloor = floorJointMode === "skipped";
+
+                    // 最頂樓層強制終止錨定
+                    if (i === floorList.length - 1) {
+                        if (lowerData.qty > 0 && lowerData.count > 0) {
+                            const totalTerminatingBars = lowerData.qty * lowerData.count;
+                            const activeSpec = lowerData.size;
+
+                            summaryAnchors[activeSpec] = (summaryAnchors[activeSpec] || 0) + totalTerminatingBars;
+
+                            const singleLdM = (lowerR.db * lapMult) / 100;
+                            const totalLdM = totalTerminatingBars * singleLdM;
+                            const totalLdWeightKg = totalLdM * lowerR.weight;
+
+                            initLapSize(activeSpec);
+                            summaryLaps[activeSpec].count += totalTerminatingBars;
+                            summaryLaps[activeSpec].length += totalLdM;
+                            summaryLaps[activeSpec].weight += totalLdWeightKg;
+
+                            const dTr = document.createElement('tr');
+                            dTr.className = "bg-amber-50/20";
+                            dTr.innerHTML = `
+                                <td class="py-3 px-3 font-semibold text-amber-800">${col}</td>
+                                <td class="py-3 px-3 font-semibold">${currentFloor} (頂樓終止)</td>
+                                <td class="py-3 px-3 text-slate-500">${lowerData.size} × ${lowerData.count} 支 ➜ 終止</td>
+                                <td class="py-3 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-steel-800 text-white">終止</span></td>
+                                <td class="py-3 px-3"><span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800">頂層錨定</span></td>
+                                <td class="py-3 px-3">${activeSpec}</td>
+                                <td class="py-3 px-3 text-xs text-steel-500 font-mono">${lowerData.qty}柱 × ${lowerData.count}支 × 錨定 Ld (${(singleLdM*100).toFixed(0)}cm)</td>
+                                <td class="py-3 px-3 text-right font-bold text-slate-400">-</td>
+                                <td class="py-3 px-3 text-right font-bold text-amber-700">${totalTerminatingBars} 個</td>
+                                <td class="py-3 px-3 text-right font-semibold text-slate-800">${totalLdWeightKg.toFixed(1)}</td>
+                            `;
+                            detailBody.appendChild(dTr);
+                        }
+                        continue; 
+                    }
+
+                    // 取得相鄰之上層 (順向遞增，上層為 i + 1)
+                    const nextFloor = floorList[i + 1]; 
+                    const upperKey = `${nextFloor}_${col}`;
+                    const upperData = matrixData[upperKey] || { qty: 0, size: "#10", count: 0 };
+                    const upperR = rebarData[upperData.size];
+
+                    const activeQty = Math.min(lowerData.qty, upperData.qty);
+                    const disappearedQty = Math.max(0, lowerData.qty - upperData.qty);
+                    const newlyAddedQty = Math.max(0, upperData.qty - lowerData.qty);
+
+                    // 狀況 A：直通與縮柱斷筋/倒插筋
+                    if (activeQty > 0) {
+                        const countDiff = upperData.count - lowerData.count;
+                        const continuingCount = Math.min(lowerData.count, upperData.count);
+
+                        let statusBadge = "";
+                        let specLabel = "";
+                        let formulaText = "";
+                        
+                        let localCouplers = 0;
+                        let localAnchors = 0;
+                        let localLapM = 0;
+                        let localLapKg = 0;
+
+                        const isTransition = lowerData.size !== upperData.size;
+                        const jointSpec = isTransition ? `${lowerData.size}x${upperData.size}` : lowerData.size;
+
+                        if (continuingCount > 0) {
+                            if (isSkippedFloor && !isTransition) {
+                                // 樓層如設定跳層，續接與搭接數量自動折半
+                                localCouplers = activeQty * continuingCount * 0.5;
+                                if (localCouplers > 0) {
+                                    summaryCouplers[jointSpec] = (summaryCouplers[jointSpec] || 0) + localCouplers;
+                                }
+
+                                const singleLapM = (upperR.db * lapMult) / 100;
+                                const totalSplices = activeQty * continuingCount * 0.5;
+                                const totalLapLengthM = totalSplices * singleLapM;
+                                const totalLapWeightKg = totalLapLengthM * upperR.weight;
+
+                                initLapSize(upperData.size);
+                                summaryLaps[upperData.size].count += totalSplices;
+                                summaryLaps[upperData.size].length += totalLapLengthM;
+                                summaryLaps[upperData.size].weight += totalLapWeightKg;
+
+                                localLapM += totalLapLengthM;
+                                localLapKg += totalLapWeightKg;
+                            } else {
+                                // 逐層或跳層變規格：均需切斷，100% 接合
+                                localCouplers = activeQty * continuingCount * 1.0;
+                                if (localCouplers > 0) {
+                                    summaryCouplers[jointSpec] = (summaryCouplers[jointSpec] || 0) + localCouplers;
+                                }
+
+                                const singleLapM = (upperR.db * lapMult) / 100;
+                                const totalSplices = activeQty * continuingCount * 1.0;
+                                const totalLapLengthM = totalSplices * singleLapM;
+                                const totalLapWeightKg = totalLapLengthM * upperR.weight;
+
+                                initLapSize(upperData.size);
+                                summaryLaps[upperData.size].count += totalSplices;
+                                summaryLaps[upperData.size].length += totalLapLengthM;
+                                summaryLaps[upperData.size].weight += totalLapWeightKg;
+
+                                localLapM += totalLapLengthM;
+                                localLapKg += totalLapWeightKg;
+                            }
+                        }
+
+                        // 縮柱斷筋
+                        if (countDiff < 0) {
+                            const terminatedCount = Math.abs(countDiff);
+                            const totalTerminatedBars = activeQty * terminatedCount;
+                            
+                            summaryAnchors[lowerData.size] = (summaryAnchors[lowerData.size] || 0) + totalTerminatedBars;
+                            localAnchors += totalTerminatedBars;
+
+                            statusBadge = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">斷筋 錨定</span>`;
+                            specLabel = `${jointSpec} (斷筋:${lowerData.size})`;
+                            const skipNotice = (isSkippedFloor && !isTransition) ? " (跳層1/2直通)" : "";
+                            formulaText = `續接:${localCouplers}個${skipNotice}；斷筋端錨:${activeQty}柱×${terminatedCount}支 = ${totalTerminatedBars}個`;
+                        }
+                        // 倒插筋
+                        else if (countDiff > 0) {
+                            const dowelCount = countDiff;
+                            const totalDowelBars = activeQty * dowelCount;
+
+                            const singleLapM = (upperR.db * lapMult) / 100;
+                            const singleDowelLengthM = 1.3 * singleLapM;
+                            const totalDowelLengthM = totalDowelBars * singleDowelLengthM;
+                            const totalDowelWeightKg = totalDowelLengthM * upperR.weight;
+
+                            initLapSize(upperData.size);
+                            summaryLaps[upperData.size].dowelCount += totalDowelBars;
+                            summaryLaps[upperData.size].length += totalDowelLengthM;
+                            summaryLaps[upperData.size].weight += totalDowelWeightKg;
+
+                            localLapM += totalDowelLengthM;
+                            localLapKg += totalDowelWeightKg;
+
+                            if (dowelAnchorConfig === 'anchor-head') {
+                                summaryAnchors[upperData.size] = (summaryAnchors[upperData.size] || 0) + totalDowelBars;
+                                localAnchors += totalDowelBars;
+                            }
+
+                            statusBadge = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">倒插鋼筋</span>`;
+                            specLabel = `${jointSpec} (倒插:${upperData.size})`;
+                            const skipNotice = (isSkippedFloor && !isTransition) ? " (跳層1/2直通)" : "";
+                            formulaText = `續接:${localCouplers}個${skipNotice}；倒插:${activeQty}柱×${dowelCount}支×${singleDowelLengthM.toFixed(2)}m = ${totalDowelLengthM.toFixed(1)}m`;
+                        }
+                        // 配筋數同
+                        else {
+                            if (isSkippedFloor && !isTransition) {
+                                statusBadge = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300">跳層 (1/2續接)</span>`;
+                                specLabel = `${jointSpec} (1/2續接)`;
+                                formulaText = `跳層接頭: ${activeQty}柱 × ${continuingCount}支 × 0.5 = ${localCouplers}個；其餘直通`;
+                            } else {
+                                statusBadge = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-700">標準接合</span>`;
+                                specLabel = jointSpec;
+                                formulaText = `續接:${activeQty}柱 × ${continuingCount}支 × 逐層接合 = ${localCouplers}個`;
+                            }
+                        }
+
+                        const dTr = document.createElement('tr');
+                        dTr.className = (isSkippedFloor && !isTransition) ? "skipped-row-bg" : "hover:bg-steel-50/50";
+                        dTr.innerHTML = `
+                            <td class="py-3 px-3 font-semibold text-steel-900">${col}</td>
+                            <td class="py-3 px-3 font-medium">${currentFloor} ➜ ${nextFloor}</td>
+                            <td class="py-3 px-3 text-xs">${lowerData.size}×${lowerData.count} ➜ ${upperData.size}×${upperData.count} (${activeQty}柱)</td>
+                            <td class="py-3 px-3">
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${(isSkippedFloor && !isTransition) ? 'bg-amber-100 text-amber-800' : 'bg-steel-100 text-steel-700'}">
+                                    ${(isSkippedFloor && !isTransition) ? '跳層直通' : '逐層接合'}
+                                </span>
+                            </td>
+                            <td class="py-3 px-3">${statusBadge}</td>
+                            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-800">${specLabel}</span></td>
+                            <td class="py-3 px-3 text-xs text-steel-500 font-mono">${formulaText}</td>
+                            <td class="py-3 px-3 text-right font-bold text-brand-800">${localCouplers > 0 ? `${localCouplers} 個` : '-'}</td>
+                            <td class="py-3 px-3 text-right font-bold text-teal-800">${localAnchors > 0 ? `${localAnchors} 個` : '-'}</td>
+                            <td class="py-3 px-3 text-right font-semibold text-slate-800">${localLapKg > 0 ? localLapKg.toFixed(1) : '-'}</td>
+                        `;
+                        detailBody.appendChild(dTr);
+                    }
+
+                    // 狀況 B：柱消失錨定
+                    if (disappearedQty > 0 && lowerData.count > 0) {
+                        const totalTerminatingBars = disappearedQty * lowerData.count;
+                        const activeSpec = lowerData.size;
+
+                        summaryAnchors[activeSpec] = (summaryAnchors[activeSpec] || 0) + totalTerminatingBars;
+
+                        const singleLdM = (lowerR.db * lapMult) / 100;
+                        const totalLdM = totalTerminatingBars * singleLdM;
+                        const totalLdWeightKg = totalLdM * lowerR.weight;
+
+                        initLapSize(activeSpec);
+                        summaryLaps[activeSpec].count += totalTerminatingBars;
+                        summaryLaps[activeSpec].length += totalLdM;
+                        summaryLaps[activeSpec].weight += totalLdWeightKg;
+
+                        const dTr = document.createElement('tr');
+                        dTr.className = "bg-amber-50/10";
+                        dTr.innerHTML = `
+                            <td class="py-3 px-3 font-semibold text-amber-700">${col}</td>
+                            <td class="py-3 px-3 font-semibold">${currentFloor} ➜ ${nextFloor}</td>
+                            <td class="py-3 px-3 text-xs text-slate-400">${lowerData.size} × ${lowerData.count} ➜ (消失柱)</td>
+                            <td class="py-3 px-3"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-steel-100 text-steel-700">逐層接合</span></td>
+                            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800">柱減少錨定</span></td>
+                            <td class="py-3 px-3">${activeSpec}</td>
+                            <td class="py-3 px-3 text-xs text-steel-500 font-mono">${disappearedQty}柱 × ${lowerData.count}支 = ${totalTerminatingBars}根端錨</td>
+                            <td class="py-3 px-3 text-right font-bold text-slate-400">-</td>
+                            <td class="py-3 px-3 text-right font-bold text-teal-800">${totalTerminatingBars} 個</td>
+                            <td class="py-3 px-3 text-right font-semibold text-slate-800">${totalLdWeightKg.toFixed(1)}</td>
+                        `;
+                        detailBody.appendChild(dTr);
+                    }
+
+                    // 狀況 C：新柱增加
+                    if (newlyAddedQty > 0 && upperData.count > 0) {
+                        let localAnchors = 0;
+                        const totalDowelBars = newlyAddedQty * upperData.count;
+                        const activeSpec = upperData.size;
+
+                        const singleLapM = (upperR.db * lapMult) / 100;
+                        const totalDowelLengthM = totalDowelBars * 1.3 * singleLapM;
+                        const totalDowelWeightKg = totalDowelLengthM * upperR.weight;
+
+                        initLapSize(activeSpec);
+                        summaryLaps[activeSpec].dowelCount += totalDowelBars;
+                        summaryLaps[activeSpec].length += totalDowelLengthM;
+                        summaryLaps[activeSpec].weight += totalDowelWeightKg;
+
+                        if (dowelAnchorConfig === 'anchor-head') {
+                            summaryAnchors[activeSpec] = (summaryAnchors[activeSpec] || 0) + totalDowelBars;
+                            localAnchors += totalDowelBars;
+                        }
+
+                        const dTr = document.createElement('tr');
+                        dTr.className = "bg-indigo-50/10";
+                        dTr.innerHTML = `
+                            <td class="py-3 px-3 font-semibold text-indigo-700">${col}</td>
+                            <td class="py-3 px-3 font-semibold">${currentFloor} ➜ ${nextFloor}</td>
+                            <td class="py-3 px-3 text-xs text-slate-400">(新柱) ➜ ${upperData.size} × ${upperData.count}</td>
+                            <td class="py-3 px-3"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-steel-100 text-steel-700">逐層接合</span></td>
+                            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded text-xs font-bold bg-indigo-100 text-indigo-800">柱新增倒插</span></td>
+                            <td class="py-3 px-3">${activeSpec}</td>
+                            <td class="py-3 px-3 text-xs text-steel-500 font-mono">${newlyAddedQty}柱 × ${upperData.count}支 × ${(1.3 * singleLapM).toFixed(2)}m 倒插筋</td>
+                            <td class="py-3 px-3 text-right font-bold text-slate-400">-</td>
+                            <td class="py-3 px-3 text-right font-bold text-teal-800">${localAnchors > 0 ? `${localAnchors} 個` : '-'}</td>
+                            <td class="py-3 px-3 text-right font-semibold text-slate-800">${totalDowelWeightKg.toFixed(1)}</td>
+                        `;
+                        detailBody.appendChild(dTr);
+                    }
+                }
+            });
+
+            // 4. 鋼筋裁切長度分級追蹤核心 (順向由下往上追踪)
+            const completedSegments = []; 
+
+            columnTypes.forEach(col => {
+                let activeColumns = []; // 元素: { bars: [ { size: string, length: number } ] }
+
+                // 順向由地下室 (索引 0) 向頂層 (索引尾端) 推進
+                for (let k = 0; k < floorList.length; k++) {
+                    const floorName = floorList[k];
+                    const item = matrixData[`${floorName}_${col}`] || { qty: 0, size: "#10", count: 0 };
+                    const qty = parseInt(item.qty) || 0;
+                    const count = parseInt(item.count) || 0;
+                    const size = item.size || "#10";
+                    const h = parseFloat(floorHeights[floorName]) || 3.2;
+
+                    const Ld_current = rebarData[size] ? (rebarData[size].db * lapMult) / 100 : 0;
+
+                    // 最底層，初始化主筋與柱
+                    if (k === 0 && qty > 0) {
+                        for (let q = 0; q < qty; q++) {
+                            let bars = [];
+                            for (let n = 0; n < count; n++) {
+                                bars.push({ size: size, length: Ld_current });
+                            }
+                            activeColumns.push({ bars: bars });
+                        }
+                    }
+
+                    // 累加當前樓高到運作中的主筋中
+                    activeColumns.forEach(c => {
+                        c.bars.forEach(b => { b.length += h; });
+                    });
+
+                    // 頂層：強制終止
+                    if (k === floorList.length - 1) {
+                        activeColumns.forEach(c => {
+                            c.bars.forEach(b => {
+                                const Ld_b = rebarData[b.size] ? (rebarData[b.size].db * lapMult) / 100 : 0;
+                                b.length += Ld_b; 
+                                completedSegments.push({ size: b.size, length: b.length });
+                            });
+                        });
+                        activeColumns = [];
+                    } else {
+                        // 非頂層，取得相鄰之上層 (順向遞增為 k + 1)
+                        const nextFloorName = floorList[k + 1];
+                        const nextItem = matrixData[`${nextFloorName}_${col}`] || { qty: 0, size: "#10", count: 0 };
+                        const nextQty = parseInt(nextItem.qty) || 0;
+                        const nextCount = parseInt(nextItem.count) || 0;
+                        const nextSize = nextItem.size || "#10";
+
+                        const Ld_next = rebarData[nextSize] ? (rebarData[nextSize].db * lapMult) / 100 : 0;
+                        const jointMode = floorJointConfigs[floorName] || "spliced";
+                        const isSkipped = (jointMode === "skipped");
+
+                        // 處理組數變化
+                        if (activeColumns.length > nextQty) {
+                            const diff = activeColumns.length - nextQty;
+                            for (let d = 0; d < diff; d++) {
+                                const colToTerm = activeColumns.pop();
+                                colToTerm.bars.forEach(b => {
+                                    const Ld_b = rebarData[b.size] ? (rebarData[b.size].db * lapMult) / 100 : 0;
+                                    b.length += Ld_b; 
+                                    completedSegments.push({ size: b.size, length: b.length });
+                                });
+                            }
+                        } else if (activeColumns.length < nextQty) {
+                            const diff = nextQty - activeColumns.length;
+                            for (let d = 0; d < diff; d++) {
+                                let bars = [];
+                                for (let n = 0; n < nextCount; n++) { bars.push({ size: nextSize, length: Ld_next }); }
+                                activeColumns.push({ bars: bars });
+                            }
+                        }
+
+                        // 處理主筋支數與接頭變化
+                        activeColumns.forEach(c => {
+                            const currentCount = c.bars.length;
+                            const continuing = Math.min(currentCount, nextCount);
+                            const terminated = Math.max(0, currentCount - nextCount);
+                            const newlyAdded = Math.max(0, nextCount - currentCount);
+
+                            let tempBars = [];
+
+                            const continuingBars = c.bars.slice(0, continuing);
+                            continuingBars.forEach((b, idx) => {
+                                let isJointed = true;
+                                if (isSkipped && b.size === nextSize) {
+                                    // 跳層續接：奇偶錯開連接
+                                    isJointed = ((idx + k) % 2 === 0);
+                                } else {
+                                    // 逐層接合：100% 接合
+                                    isJointed = true;
+                                }
+
+                                if (isJointed) {
+                                    b.length += Ld_next;
+                                    completedSegments.push({ size: b.size, length: b.length });
+                                    tempBars.push({ size: nextSize, length: 0 });
+                                } else {
+                                    tempBars.push(b);
+                                }
+                            });
+
+                            const terminatedBars = c.bars.slice(continuing);
+                            terminatedBars.forEach(b => {
+                                const Ld_b = rebarData[b.size] ? (rebarData[b.size].db * lapMult) / 100 : 0;
+                                b.length += Ld_b; 
+                                completedSegments.push({ size: b.size, length: b.length });
+                            });
+
+                            for (let n = 0; n < newlyAdded; n++) {
+                                const dowelLen = 1.3 * Ld_next;
+                                tempBars.push({ size: nextSize, length: dowelLen });
+                            }
+
+                            c.bars = tempBars;
+                        });
+                    }
+                }
+            });
+
+            // 分級歸類
+            completedSegments.forEach(seg => {
+                const len = seg.length;
+                const size = seg.size;
+                initCuttingSize(size);
+
+                summaryCuttings[size].total += 1;
+
+                if (len < 5.0) {
+                    summaryCuttings[size].under5 += 1;
+                } else if (len >= 5.0 && len < 6.0) {
+                    summaryCuttings[size].bin5to6 += 1;
+                } else if (len >= 6.0 && len < 7.0) {
+                    summaryCuttings[size].bin6to7 += 1;
+                } else if (len >= 7.0 && len < 8.0) {
+                    summaryCuttings[size].bin7to8 += 1;
+                } else if (len >= 8.0 && len < 9.0) {
+                    summaryCuttings[size].bin8to9 += 1;
+                } else if (len >= 9.0 && len < 10.0) {
+                    summaryCuttings[size].bin9to10 += 1;
+                } else if (len >= 10.0 && len < 11.0) {
+                    summaryCuttings[size].bin10to11 += 1;
+                } else {
+                    summaryCuttings[size].over11 += 1;
+                }
+            });
+
+            // 1. 續接器彙總渲染 (按號數大小排序)
+            let totalCouplersSum = 0;
+            const couplerSpecs = Object.keys(summaryCouplers).sort(compareCouplerSizes);
+            if (couplerSpecs.length > 0) {
+                couplerSpecs.forEach(spec => {
+                    const qty = summaryCouplers[spec];
+                    totalCouplersSum += qty;
+
+                    const sTr = document.createElement('tr');
+                    sTr.className = "hover:bg-brand-50/10";
+                    sTr.innerHTML = `
+                        <td class="py-2.5 px-2 font-bold text-steel-900">${spec} 號數</td>
+                        <td class="py-2.5 px-2 text-right font-bold font-mono text-brand-800">${qty.toLocaleString()} 個</td>
+                    `;
+                    couplerBody.appendChild(sTr);
+                });
+            } else {
+                couplerBody.innerHTML = `<tr><td colspan="2" class="py-6 text-center text-steel-400 text-xs">無任何續接器需求</td></tr>`;
+            }
+            document.getElementById('grand-coupler-total').innerText = `${totalCouplersSum.toLocaleString()} 個`;
+
+            // 2. 錨定頭彙總渲染 (按號數大小排序)
+            let totalAnchorsSum = 0;
+            const anchorSpecs = Object.keys(summaryAnchors).sort(compareRebarSizes);
+            if (anchorSpecs.length > 0) {
+                anchorSpecs.forEach(spec => {
+                    const qty = summaryAnchors[spec];
+                    totalAnchorsSum += qty;
+
+                    const sTr = document.createElement('tr');
+                    sTr.className = "hover:bg-teal-50/10";
+                    sTr.innerHTML = `
+                        <td class="py-2.5 px-2 font-bold text-steel-900">${spec} 鋼筋號數</td>
+                        <td class="py-2.5 px-2 text-right font-bold font-mono text-teal-800">${qty.toLocaleString()} 個</td>
+                    `;
+                    anchorBody.appendChild(sTr);
+                });
+            } else {
+                anchorBody.innerHTML = `<tr><td colspan="2" class="py-6 text-center text-steel-400 text-xs">無任何錨定頭需求</td></tr>`;
+            }
+            document.getElementById('grand-anchor-total').innerText = `${totalAnchorsSum.toLocaleString()} 個`;
+
+            // 3. 搭接量彙總渲染 (按號數大小排序)
+            let totalLapCount = 0;
+            let totalDowelCount = 0;
+            let totalLapWeight = 0;
+            const lapSizes = Object.keys(summaryLaps).sort(compareRebarSizes);
+            if (lapSizes.length > 0) {
+                lapSizes.forEach(size => {
+                    const item = summaryLaps[size];
+                    totalLapCount += item.count;
+                    totalDowelCount += item.dowelCount;
+                    totalLapWeight += item.weight;
+
+                    const sTr = document.createElement('tr');
+                    sTr.className = "hover:bg-slate-50";
+                    sTr.innerHTML = `
+                        <td class="py-2.5 px-2 font-bold text-steel-900">${size}</td>
+                        <td class="py-2.5 px-2 text-center font-mono">${item.count} 處</td>
+                        <td class="py-2.5 px-2 text-center font-mono">${item.dowelCount} 支</td>
+                        <td class="py-2.5 px-2 text-right font-mono">${item.length.toFixed(1)} m</td>
+                        <td class="py-2.5 px-2 text-right font-bold font-mono text-slate-800">${item.weight.toFixed(1)} kg</td>
+                    `;
+                    lapBody.appendChild(sTr);
+                });
+            } else {
+                lapBody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-steel-400 text-xs">無任何搭接需求</td></tr>`;
+            }
+            document.getElementById('grand-lap-count').innerText = `${totalLapCount} 處`;
+            document.getElementById('grand-dowel-count').innerText = `${totalDowelCount} 支`;
+            document.getElementById('grand-lap-weight').innerText = `${totalLapWeight.toFixed(1)} kg`;
+
+            // 4. 鋼筋裁切長度分級統計表渲染與加總統計 (按號數大小排序)
+            const cuttingSizes = Object.keys(summaryCuttings).sort(compareRebarSizes);
+            
+            // 級距橫向加總變數
+            let grand_under5 = 0;
+            let grand_bin5to6 = 0;
+            let grand_bin6to7 = 0;
+            let grand_bin7to8 = 0;
+            let grand_bin8to9 = 0;
+            let grand_bin9to10 = 0;
+            let grand_bin10to11 = 0;
+            let grand_over11 = 0;
+            let grand_total = 0;
+
+            if (cuttingSizes.length > 0) {
+                cuttingSizes.forEach(size => {
+                    const c = summaryCuttings[size];
+                    
+                    // 累計各級距大總計
+                    grand_under5 += c.under5;
+                    grand_bin5to6 += c.bin5to6;
+                    grand_bin6to7 += c.bin6to7;
+                    grand_bin7to8 += c.bin7to8;
+                    grand_bin8to9 += c.bin8to9;
+                    grand_bin9to10 += c.bin9to10;
+                    grand_bin10to11 += c.bin10to11;
+                    grand_over11 += c.over11;
+                    grand_total += c.total;
+
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-purple-50/10";
+                    tr.innerHTML = `
+                        <td class="py-3 px-2 text-left font-bold text-purple-950">${size}</td>
+                        <td class="py-3 px-2 font-mono">${c.under5} 支</td>
+                        <td class="py-3 px-2 font-mono">${c.bin5to6} 支</td>
+                        <td class="py-3 px-2 font-mono">${c.bin6to7} 支</td>
+                        <td class="py-3 px-2 font-mono">${c.bin7to8} 支</td>
+                        <td class="py-3 px-2 font-mono">${c.bin8to9} 支</td>
+                        <td class="py-3 px-2 font-mono">${c.bin9to10} 支</td>
+                        <td class="py-3 px-2 font-mono">${c.bin10to11} 支</td>
+                        <td class="py-3 px-2 font-mono">${c.over11} 支</td>
+                        <td class="py-3 px-2 bg-steel-100/50 font-black text-slate-900 font-mono">${c.total} 支</td>
+                    `;
+                    cuttingBody.appendChild(tr);
+                });
+
+                // 建立高對比的大加總列 (Grand Total Row)
+                const totalTr = document.createElement('tr');
+                totalTr.className = "bg-purple-100 font-black text-purple-950 border-t-2 border-purple-300";
+                totalTr.innerHTML = `
+                    <td class="py-3.5 px-2 text-left font-extrabold text-xs sm:text-sm">級距總計 (支)</td>
+                    <td class="py-3.5 px-2 font-mono text-xs sm:text-sm">${grand_under5} 支</td>
+                    <td class="py-3.5 px-2 font-mono text-xs sm:text-sm">${grand_bin5to6} 支</td>
+                    <td class="py-3.5 px-2 font-mono text-xs sm:text-sm">${grand_bin6to7} 支</td>
+                    <td class="py-3.5 px-2 font-mono text-xs sm:text-sm">${grand_bin7to8} 支</td>
+                    <td class="py-3.5 px-2 font-mono text-xs sm:text-sm">${grand_bin8to9} 支</td>
+                    <td class="py-3.5 px-2 font-mono text-xs sm:text-sm">${grand_bin9to10} 支</td>
+                    <td class="py-3.5 px-2 font-mono text-xs sm:text-sm">${grand_bin10to11} 支</td>
+                    <td class="py-3.5 px-2 font-mono text-xs sm:text-sm">${grand_over11} 支</td>
+                    <td class="py-3.5 px-2 bg-purple-200 font-black text-xs sm:text-sm font-mono">${grand_total} 支</td>
+                `;
+                cuttingBody.appendChild(totalTr);
+
+            } else {
+                cuttingBody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-steel-400 text-xs">無任何鋼筋裁切分級統計資料。</td></tr>`;
+            }
+
+            const resultsSection = document.getElementById('results-section');
+            if (resultsSection) {
+                resultsSection.classList.remove('hidden');
+                const now = new Date();
+                document.getElementById('calc-timestamp').innerText = `計算時間: ${now.toLocaleTimeString()}`;
+                resultsSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+
+            showToast("s", "主筋物理路徑分析及級距加總統計完成！");
+            saveSnapshot();
+        }
+
+        // 專業版 XLSX 匯入解析引擎
+        function handleXLSXImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    const sheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    const json = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+                    
+                    if (parseAndLoadConfigXLSX(json)) {
+                        showToast("s", "專案設定檔 XLSX 匯入成功並已自動重新計算！");
+                    } else {
+                        showToast("e", "匯入失敗：請確認此 Excel 是否為本系統導出的專案配置設定檔！");
+                    }
+                } catch (err) {
+                    showToast("e", "讀取 XLSX 檔案時發生錯誤: " + err.message);
+                    console.error(err);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = ""; 
+        }
+
+        function parseAndLoadConfigXLSX(json) {
+            try {
+                let newProjectName = "未命名專案";
+                let newLapMult = "50";
+                let newDowelAnchor = "anchor-head";
+                let newColumnTypes = [];
+                let newFloorList = [];
+                let newFloorHeights = {};
+                let newFloorJointConfigs = {};
+                let newMatrixData = {};
+
+                let headerRowIndex = -1;
+
+                for (let i = 0; i < json.length; i++) {
+                    const row = json[i];
+                    if (!row || row.length === 0) continue;
+
+                    const firstVal = row[0] ? String(row[0]).trim() : "";
+
+                    if (firstVal === "專案名稱") {
+                        newProjectName = row[1] ? String(row[1]).trim() : "未命名專案";
+                    } else if (firstVal === "搭接係數 (db)") {
+                        newLapMult = row[1] ? String(row[1]).trim() : "50";
+                    } else if (firstVal === "倒插筋錨定配置") {
+                        newDowelAnchor = row[1] ? String(row[1]).trim() : "anchor-head";
+                    } else if (firstVal === "柱型代號清單") {
+                        newColumnTypes = row.slice(1).map(v => String(v).trim()).filter(v => v !== "");
+                    } else if (firstVal === "樓層" && row[1] && String(row[1]).includes("層高")) {
+                        headerRowIndex = i;
+                    }
+                }
+
+                if (headerRowIndex === -1 || newColumnTypes.length === 0) {
+                    return false;
+                }
+
+                // 讀取標題行底下的樓層數據
+                for (let i = headerRowIndex + 1; i < json.length; i++) {
+                    const row = json[i];
+                    if (!row || row.length < 3) continue;
+
+                    const floor = String(row[0]).trim();
+                    if (!floor || floor === "undefined" || floor === "") continue;
+
+                    const height = parseFloat(row[1]);
+                    const jointMode = String(row[2]).trim();
+
+                    if (!newFloorList.includes(floor)) {
+                        newFloorList.push(floor);
+                    }
+                    newFloorHeights[floor] = isNaN(height) ? 3.2 : height;
+                    newFloorJointConfigs[floor] = jointMode;
+
+                    newColumnTypes.forEach((col, cIdx) => {
+                        const offset = 3 + cIdx * 3;
+                        if (offset < row.length) {
+                            const qty = parseInt(row[offset]) || 0;
+                            const size = String(row[offset + 1] || "#10").trim();
+                            const count = parseInt(row[offset + 2]) || 0;
+                            newMatrixData[`${floor}_${col}`] = { qty, size, count };
+                        }
+                    });
+                }
+
+                if (newFloorList.length === 0) {
+                    return false;
+                }
+
+                // 順利還原配置! 進行賦值與重新繪製
+                document.getElementById('project-name').value = newProjectName;
+                document.getElementById('lap-multiplier').value = newLapMult;
+                document.getElementById('dowel-anchor-config').value = newDowelAnchor;
+
+                columnTypes = newColumnTypes;
+                floorList = sortFloorsBottomToTop(newFloorList);
+                floorHeights = newFloorHeights;
+                floorJointConfigs = newFloorJointConfigs;
+                matrixData = newMatrixData;
+
+                renderMatrixTable();
+                renderColumnManagerPills();
+                saveSnapshot();
+                performCalculation();
+                return true;
+            } catch (e) {
+                console.error(e);
+                return false;
+            }
+        }
+
+        // 核心樣式裝飾器：自動對「樓層配筋矩陣表」執行跳柱(C1, C3, C5)黃色填滿高亮 (與細格線繪製)
+        function styleMatrixWorksheet(ws) {
+            if (!ws || !ws['!ref']) return;
+            const range = XLSX.utils.decode_range(ws['!ref']);
+            
+            // 尋找「樓層」標頭行所在的 row 索引
+            let headerRowIndex = -1;
+            for (let R = range.s.r; R <= range.e.r; ++R) {
+                const cell = ws[XLSX.utils.encode_cell({c: 0, r: R})];
+                if (cell && cell.v === "樓層") {
+                    headerRowIndex = R;
+                    break;
+                }
+            }
+            
+            if (headerRowIndex === -1) return;
+
+            // 遍歷該區域，設定框線、字型，以及最重要的跳柱黃色高亮
+            for (let R = range.s.r; R <= range.e.r; ++R) {
+                for (let C = range.s.c; C <= range.e.c; ++C) {
+                    const cellRef = XLSX.utils.encode_cell({c: C, r: R});
+                    const cell = ws[cellRef];
+                    if (!cell) continue;
+
+                    if (!cell.s) cell.s = {};
+
+                    // 全局配筋矩陣區域套用格線
+                    if (R >= headerRowIndex) {
+                        cell.s.border = {
+                            top: { style: "thin", color: { rgb: "D1D5DB" } },
+                            bottom: { style: "thin", color: { rgb: "D1D5DB" } },
+                            left: { style: "thin", color: { rgb: "D1D5DB" } },
+                            right: { style: "thin", color: { rgb: "D1D5DB" } }
+                        };
+                    }
+
+                    // 樓層、層高、接頭工法設定標頭底色 (非黃色區域)
+                    if (R === headerRowIndex && C < 3) {
+                        cell.s.fill = {
+                            patternType: "solid",
+                            fgColor: { rgb: "F3F4F6" } // Gray-100
+                        };
+                        cell.s.font = { bold: true };
+                    }
+
+                    // 【重點邏輯】跳柱號黃色高亮排版（C1, C3, C5 等奇數索引柱代號組）
+                    // 樓層配筋矩陣中，柱代號組自第 3 欄起算 (C = 3, 4, 5 為第一個柱，即 C1)
+                    if (R >= headerRowIndex && C >= 3) {
+                        const colGroupIdx = Math.floor((C - 3) / 3);
+                        if (colGroupIdx % 2 === 0) {
+                            // 填滿飽和亮黃色 (等同照片亮黃色 #FFFF00)
+                            cell.s.fill = {
+                                patternType: "solid",
+                                fgColor: { rgb: "FFFF00" } 
+                            };
+                            
+                            // 高對比的深色細框線
+                            cell.s.border = {
+                                top: { style: "thin", color: { rgb: "9CA3AF" } },
+                                bottom: { style: "thin", color: { rgb: "9CA3AF" } },
+                                left: { style: "thin", color: { rgb: "9CA3AF" } },
+                                right: { style: "thin", color: { rgb: "9CA3AF" } }
+                            };
+
+                            // 若為標頭行加粗顯示
+                            if (R === headerRowIndex) {
+                                cell.s.font = { bold: true };
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 匯出專案 XLSX (備份)
+        function exportProjectConfigXLSX() {
+            const projectName = document.getElementById('project-name').value || "未命名專案";
+            const lapMult = document.getElementById('lap-multiplier').value;
+            const dowelAnchorConfig = document.getElementById('dowel-anchor-config').value;
+
+            const data = [
+                ["專案配置設定檔 (備份)", "", "", ""],
+                ["專案名稱", projectName, "", ""],
+                ["搭接係數 (db)", lapMult, "", ""],
+                ["倒插筋錨定配置", dowelAnchorConfig, "", ""],
+                [],
+                ["柱型代號清單", ...columnTypes],
+                [],
+                ["樓層配筋矩陣表"]
+            ];
+
+            let headers = ["樓層", "層高 (m)", "接頭工法設定"];
+            columnTypes.forEach(col => {
+                headers.push(`${col}_柱數`, `${col}_號數`, `${col}_支數`);
+            });
+            data.push(headers);
+
+            floorList.forEach(floor => {
+                let row = [floor, floorHeights[floor] || 3.2, floorJointConfigs[floor] || 'spliced'];
+                columnTypes.forEach(col => {
+                    const item = matrixData[`${floor}_${col}`] || { qty: 4, size: "#10", count: 16 };
+                    row.push(item.qty, item.size, item.count);
+                });
+                data.push(row);
+            });
+
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            
+            // 執行高亮與美化處理
+            styleMatrixWorksheet(ws);
+
+            XLSX.utils.book_append_sheet(wb, ws, "專案配置與輸入");
+
+            XLSX.writeFile(wb, `${projectName}_專案配置設定檔_0%損耗.xlsx`);
+            showToast("s", "專案配置 XLSX 備份檔案（已套用跳柱高亮）下載成功！");
+        }
+
+        // 匯出多工作表成果報表 XLSX
+        function exportResultsXLSX() {
+            if (floorList.length === 0 || columnTypes.length === 0) {
+                showToast("e", "目前無可供匯出的資料");
+                return;
+            }
+
+            const projectName = document.getElementById('project-name').value || "未命名專案";
+            const wb = XLSX.utils.book_new();
+
+            // --- 工作表 1: 專案配置與輸入 (包含跳柱高亮) ---
+            const configData = [
+                ["專案配置與輸入", "", "", ""],
+                ["專案名稱", projectName, "", ""],
+                ["搭接係數 (db)", document.getElementById('lap-multiplier').value, "", ""],
+                ["倒插筋錨定配置", document.getElementById('dowel-anchor-config').value, "", ""],
+                [],
+                ["柱型代號清單", ...columnTypes],
+                [],
+                ["樓層配筋矩陣表"]
+            ];
+            let headers = ["樓層", "層高 (m)", "接頭工法設定"];
+            columnTypes.forEach(col => {
+                headers.push(`${col}_柱數`, `${col}_號數`, `${col}_支數`);
+            });
+            configData.push(headers);
+            floorList.forEach(floor => {
+                let row = [floor, floorHeights[floor] || 3.2, floorJointConfigs[floor] || 'spliced'];
+                columnTypes.forEach(col => {
+                    const item = matrixData[`${floor}_${col}`] || { qty: 4, size: "#10", count: 16 };
+                    row.push(item.qty, item.size, item.count);
+                });
+                configData.push(row);
+            });
+            const wsConfig = XLSX.utils.aoa_to_sheet(configData);
+            
+            // 執行高亮與美化處理
+            styleMatrixWorksheet(wsConfig);
+
+            XLSX.utils.book_append_sheet(wb, wsConfig, "1. 專案配置與輸入");
+
+            // --- 工作表 2: 逐層配筋辨識與端錨明細表 ---
+            const detailHeaders = [
+                "柱型代號", "計算樓層區間", "下層配筋 ➜ 上層配筋", "接頭工法設定", "辨識狀態", 
+                "連接號數", "詳細算式", "續接器小計 (個)", "端部錨定頭小計 (個)", "搭接與倒插鐵量 (kg)"
+            ];
+            const detailRows = [["逐層配筋辨識接合與端錨明細表 (0% 損耗)"], detailHeaders];
+            const detailTableBody = document.getElementById('detail-table-body');
+            if (detailTableBody) {
+                detailTableBody.querySelectorAll('tr').forEach(tr => {
+                    const cells = tr.querySelectorAll('td');
+                    if (cells.length >= 10) {
+                        const rowData = [];
+                        cells.forEach(td => rowData.push(td.innerText.trim().replace(/\s+/g, ' ')));
+                        detailRows.push(rowData);
+                    }
+                });
+            }
+            const wsDetail = XLSX.utils.aoa_to_sheet(detailRows);
+            XLSX.utils.book_append_sheet(wb, wsDetail, "2. 配筋與端錨明細表");
+
+            // --- 工作表 3: 材料彙總統計表 ---
+            const summaryData = [
+                ["材料彙總與分級統計報表 (0% 損耗)"],
+                [],
+                ["1. 續接器總料彙總 (按號數排序)"],
+                ["續接號數", "實需備料量 (個)"]
+            ];
+            document.querySelectorAll('#summary-coupler-body tr').forEach(tr => {
+                const cells = tr.querySelectorAll('td');
+                if (cells.length >= 2) {
+                    summaryData.push([cells[0].innerText.trim(), cells[1].innerText.trim()]);
+                }
+            });
+            summaryData.push(["總計需求", document.getElementById('grand-coupler-total').innerText.trim()]);
+            summaryData.push([]);
+
+            summaryData.push(["2. 鋼筋錨定頭總料彙總 (按號數排序)"]);
+            summaryData.push(["鋼筋號數", "錨定頭備料量 (個)"]);
+            document.querySelectorAll('#summary-anchor-body tr').forEach(tr => {
+                const cells = tr.querySelectorAll('td');
+                if (cells.length >= 2) {
+                    summaryData.push([cells[0].innerText.trim(), cells[1].innerText.trim()]);
+                }
+            });
+            summaryData.push(["總計需求", document.getElementById('grand-anchor-total').innerText.trim()]);
+            summaryData.push([]);
+
+            summaryData.push(["3. 鋼筋搭接與倒插鐵量彙總 (按號數排序)"]);
+            summaryData.push(["號數", "搭接處數", "倒插支數", "延伸總長 (m)", "鋼筋總重 (kg)"]);
+            document.querySelectorAll('#summary-lap-body tr').forEach(tr => {
+                const cells = tr.querySelectorAll('td');
+                if (cells.length >= 5) {
+                    summaryData.push([
+                        cells[0].innerText.trim(), 
+                        cells[1].innerText.trim(), 
+                        cells[2].innerText.trim(), 
+                        cells[3].innerText.trim(), 
+                        cells[4].innerText.trim()
+                    ]);
+                }
+            });
+            summaryData.push(["搭接總處數", document.getElementById('grand-lap-count').innerText.trim()]);
+            summaryData.push(["倒插總支數", document.getElementById('grand-dowel-count').innerText.trim()]);
+            summaryData.push(["延伸與倒插總鐵量", document.getElementById('grand-lap-weight').innerText.trim()]);
+            summaryData.push([]);
+
+            summaryData.push(["4. 續接長度支數統計"]);
+            summaryData.push(["鋼筋號數", "< 5.0m", "5.0m ~ 6.0m", "6.0m ~ 7.0m", "7.0m ~ 8.0m", "8.0m ~ 9.0m", "9.0m ~ 10.0m", "10.0m ~ 11.0m", "11.0m 以上", "總計支數"]);
+            document.querySelectorAll('#summary-cutting-body tr').forEach(tr => {
+                const cells = tr.querySelectorAll('td');
+                if (cells.length >= 10) {
+                    summaryData.push([
+                        cells[0].innerText.trim(), 
+                        cells[1].innerText.trim(), 
+                        cells[2].innerText.trim(), 
+                        cells[3].innerText.trim(), 
+                        cells[4].innerText.trim(), 
+                        cells[5].innerText.trim(), 
+                        cells[6].innerText.trim(), 
+                        cells[7].innerText.trim(), 
+                        cells[8].innerText.trim(), 
+                        cells[9].innerText.trim()
+                    ]);
+                }
+            });
+            const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+            XLSX.utils.book_append_sheet(wb, wsSummary, "3. 材料彙總統計表");
+
+            XLSX.writeFile(wb, `${projectName}_柱鋼筋綜合計算成果報表_0%損耗.xlsx`);
+            showToast("s", "計算成果報表 XLSX（包含跳柱黃色高亮排版）下載成功！");
+        }
+
+        function showToast(type, message) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const toast = document.createElement('div');
+            
+            let bgClass = "bg-slate-900 border-slate-800 text-white";
+            let icon = '<i class="fa-solid fa-circle-info text-blue-400"></i>';
+
+            if (type === "s") {
+                bgClass = "bg-emerald-50 border-emerald-200 text-emerald-800";
+                icon = '<i class="fa-solid fa-circle-check text-emerald-500"></i>';
+            } else if (type === "e") {
+                bgClass = "bg-rose-50 border-rose-200 text-rose-800";
+                icon = '<i class="fa-solid fa-circle-exclamation text-rose-500"></i>';
+            } else if (type === "w") {
+                bgClass = "bg-amber-50 border-amber-200 text-amber-800";
+                icon = '<i class="fa-solid fa-triangle-exclamation text-amber-500"></i>';
+            }
+
+            toast.className = `${bgClass} flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-semibold pointer-events-auto transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `${icon} <span>${message}</span>`;
+            
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 50);
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 2500);
+        }
+
+        function toggleInfoModal(show) {
+            const modal = document.getElementById('info-modal');
+            if (modal) {
+                if (show) modal.classList.remove('hidden');
+                else modal.classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
